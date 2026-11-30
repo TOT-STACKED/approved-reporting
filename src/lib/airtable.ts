@@ -462,11 +462,12 @@ const PARTNER_ALIAS_GROUPS: Record<string, PartnerAliasGroup> = {
     displayName: 'Trifft',
     slugs: ['trifft', 'trifft-loyalty'],
   },
-  // Leads are tagged "Edify" (#sta-edify); the marketplace row, added when
-  // they went Approved on 24 Nov 2026, is "edify-systems".
+  // Leads are tagged "Edify System" (#sta-edify); the marketplace row, added
+  // when they went Approved on 24 Nov 2026, is "edify-systems", and their
+  // partner link was issued on `edify`.
   edify: {
     displayName: 'Edify Systems',
-    slugs: ['edify', 'edify-systems'],
+    slugs: ['edify', 'edify-systems', 'edify-system'],
   },
 };
 
