@@ -462,6 +462,12 @@ const PARTNER_ALIAS_GROUPS: Record<string, PartnerAliasGroup> = {
     displayName: 'Trifft',
     slugs: ['trifft', 'trifft-loyalty'],
   },
+  // Leads are tagged "Edify" (#sta-edify); the marketplace row, added when
+  // they went Approved on 24 Nov 2026, is "edify-systems".
+  edify: {
+    displayName: 'Edify Systems',
+    slugs: ['edify', 'edify-systems'],
+  },
 };
 
 // Reverse index: any member slug -> the group it belongs to. Without this a
