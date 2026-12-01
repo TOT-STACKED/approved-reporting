@@ -217,7 +217,9 @@ export function redactLeadsForPartner(leads: ClientLead[]): ClientLead[] {
   for (const raw of leads) {
     // Other records for the same business are a team-only hint; they can name
     // a business the partner was never tagged on, so they never leave.
-    const { alsoAs: _alsoAs, ...lead } = raw as ClientLead & { alsoAs?: string[] };
+    // TOT Notes are Stacked-internal (merged contacts, email threads, other
+    // partners) and never go to a partner at any stage.
+    const { alsoAs: _alsoAs, totNotes: _notes, ...lead } = raw as ClientLead & { alsoAs?: string[] };
     const stage = (lead.stage || lead.status || '').trim().toLowerCase();
     if (stage === 'mal') continue;
     if (SHARED_WITH_OPERATOR.has(stage)) {
@@ -230,7 +232,6 @@ export function redactLeadsForPartner(leads: ClientLead[]): ClientLead[] {
       position: _position,
       contactEmail: _contactEmail,
       contactNumber: _contactNumber,
-      totNotes: _totNotes,
       ...brandOnly
     } = lead;
     visible.push(brandOnly);

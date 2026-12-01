@@ -49,7 +49,6 @@ interface Lead {
   position?: string;
   contactEmail?: string;
   contactNumber?: string;
-  totNotes?: string;
 }
 
 interface MetricsEntry {
@@ -592,8 +591,8 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
                                         </p>
                                       </div>
                                     ) : (
-                                      // SQL / Closed Won / Closed Lost — full contact + notes.
-                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                                      // SQL / Closed Won / Closed Lost — full contact. Stacked's internal notes never show here.
+                                      <div className="text-xs sm:text-sm">
                                         <div>
                                           <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-1">Contact</p>
                                           <p className="font-medium text-gray-900">{fullName || '—'}</p>
@@ -619,12 +618,6 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
                                               <p className="text-gray-400 italic text-xs">No email or phone on file — chase Stacked for the details.</p>
                                             )}
                                           </div>
-                                        </div>
-                                        <div>
-                                          <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-1">Stacked notes</p>
-                                          <p className="text-gray-700 leading-relaxed whitespace-pre-line">
-                                            {lead.totNotes || <span className="text-gray-400 italic">No notes yet.</span>}
-                                          </p>
                                         </div>
                                       </div>
                                     )}
