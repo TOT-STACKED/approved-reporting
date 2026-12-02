@@ -42,6 +42,23 @@ export function lastTouched(lastModified: string, bulk: Set<string>, fallbacks: 
   return best || '';
 }
 
+/**
+ * A chase found in Slack or email counts as a touch. "Last Chased" on Master
+ * View is filled by the daily chase check, which reads Slack channels, DMs
+ * and Gmail, because Airtable alone misses most of the follow-up. Returns
+ * the later of the two dates.
+ *
+ * Writing Last Chased also bumps Airtable's Last Modified to the moment of
+ * the write. The first backfill wrote 75 leads in one go, which the bulk
+ * check above already discounts, so those leads land on the chase date
+ * rather than "today".
+ */
+export function withChase(touched: string, lastChased: string | undefined | null): string {
+  if (!lastChased || Number.isNaN(Date.parse(lastChased))) return touched;
+  const chased = new Date(lastChased).toISOString();
+  return !touched || chased > new Date(touched).toISOString() ? chased : touched;
+}
+
 // ---------------------------------------------------------------------------
 // Same business, more than one record.
 //

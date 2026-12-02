@@ -4,7 +4,7 @@
 
 import { isHiddenFromTeam, tagSlug } from './partner-exclusions';
 import { fetchStageEvents, latestMoveByLead } from './airtable';
-import { bulkWriteSeconds, lastTouched, groupByBusiness } from './last-touched';
+import { bulkWriteSeconds, lastTouched, groupByBusiness, withChase } from './last-touched';
 
 const BASE_ID = process.env.AIRTABLE_BASE_ID!;
 const API_KEY = process.env.AIRTABLE_API_KEY!;
@@ -31,6 +31,8 @@ const FIELDS = {
   location:     'fldTwzHji3JbrvHPU',
   date:         'fldRND3uaiduLQouI',
   contactEmail: 'fldRdQUlKtkwn6eHK',
+  // Filled by the daily chase check from Slack and Gmail (see last-touched.ts).
+  lastChased:   'fldkxcTLMj4HFntwl',
 };
 
 function extractVal(field: any): string {
@@ -110,7 +112,10 @@ export async function getAllLeads(): Promise<Lead[]> {
       id: r.id,
       name: f[FIELDS.businessName] || '',
       email: f[FIELDS.contactEmail] || '',
-      touched: lastTouched(f[FIELDS.lastModified] || '', bulk, [latestMove.get(r.id), f[FIELDS.date], r.createdTime]),
+      touched: withChase(
+        lastTouched(f[FIELDS.lastModified] || '', bulk, [latestMove.get(r.id), f[FIELDS.date], r.createdTime]),
+        f[FIELDS.lastChased],
+      ),
     };
   }));
 

@@ -1,5 +1,5 @@
 import { isRemovedPartner, isHiddenFromTeam } from './partner-exclusions';
-import { bulkWriteSeconds, lastTouched, groupByBusiness, type GroupTouch } from './last-touched';
+import { bulkWriteSeconds, lastTouched, groupByBusiness, withChase, type GroupTouch } from './last-touched';
 
 const BASE_ID = process.env.AIRTABLE_BASE_ID!;
 const API_KEY = process.env.AIRTABLE_API_KEY!;
@@ -50,6 +50,8 @@ const FIELDS = {
     leadOwner: 'fldVDhPPUQuW4OTJY',
     stage: 'fldbNGUCnii13HcIm',
     lastModified: 'fldAqG8dAXFX3bdFd',
+    // Filled by the daily chase check from Slack and Gmail (see last-touched.ts).
+    lastChased: 'fldkxcTLMj4HFntwl',
     size: 'fldwUdKgqSG6E2JZ1',
     location: 'fldTwzHji3JbrvHPU',
     date: 'fldRND3uaiduLQouI',
@@ -622,10 +624,13 @@ function touchesFor(records: any[], stageEvents?: StageEventMap): Map<string, Gr
         id: r.id,
         name: (f[FIELDS.masterView.businessName] as string) || '',
         email: (f[FIELDS.masterView.contactEmail] as string) || '',
-        touched: lastTouched(
-          (f[FIELDS.masterView.lastModified] as string) || '',
-          bulk,
-          [latest.get(r.id), f[FIELDS.masterView.date], r.createdTime],
+        touched: withChase(
+          lastTouched(
+            (f[FIELDS.masterView.lastModified] as string) || '',
+            bulk,
+            [latest.get(r.id), f[FIELDS.masterView.date], r.createdTime],
+          ),
+          f[FIELDS.masterView.lastChased] as string | undefined,
         ),
       };
     }));
