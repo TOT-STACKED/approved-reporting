@@ -472,6 +472,12 @@ const PARTNER_ALIAS_GROUPS: Record<string, PartnerAliasGroup> = {
     displayName: 'Edify Systems',
     slugs: ['edify', 'edify-systems', 'edify-system'],
   },
+  // Signed Breakthrough on 1 Dec 2026 (#sta-brandpay); marketplace page is
+  // /partners/brandpay. Lead-sheet spelling may come in either way.
+  brandpay: {
+    displayName: 'BrandPay',
+    slugs: ['brandpay', 'brand-pay'],
+  },
 };
 
 // Reverse index: any member slug -> the group it belongs to. Without this a

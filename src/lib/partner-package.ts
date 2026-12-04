@@ -31,10 +31,13 @@ let cached: Map<string, string> | null = null;
 let cachedAt = 0;
 let inflight: Promise<Map<string, string> | null> | null = null;
 
+const FULL_DETAIL_PACKAGES = new Set(['approved', 'approved+', 'approved plus', 'retained', 'breakthrough']);
+
 function toTier(pkg: unknown): PartnerTier {
-  // Only Approved unlocks lead detail. Promote and Lite don't, and neither
-  // does an unrecognised value.
-  return typeof pkg === 'string' && pkg.trim().toLowerCase() === 'approved'
+  // Approved and every tier above it (Approved+, Retained, Breakthrough)
+  // unlock lead detail. Promote and Lite don't, and neither does an
+  // unrecognised value.
+  return typeof pkg === 'string' && FULL_DETAIL_PACKAGES.has(pkg.trim().toLowerCase())
     ? 'approved'
     : 'promote';
 }
