@@ -83,6 +83,8 @@ interface VenueDrilldown {
   npsCount: number;
   avgNps: number | null;
   recommendations: string | null;
+  trainingMethod?: string | null;
+  timeToCompetence?: string | null;
   byCategory: Array<{
     category: string;
     tools: Array<{ tool: string; nps: number | null; comment: string | null }>;
@@ -90,9 +92,32 @@ interface VenueDrilldown {
   extraNps: Array<{ vendor: string; category: string | null; score: number; comment: string | null }>;
 }
 
+// Staff onboarding answers ("How do you train new staff?" / "How long until
+// a new starter is fully competent?"), one bucket per answer.
+interface OnboardingVenue {
+  id: string;
+  created_at: string;
+  businessName: string;
+  contactName: string | null;
+  contactEmail: string | null;
+  phoneNumber: string | null;
+  location: string | null;
+  numberOfLocations: string | null;
+  vertical: string | null;
+  trainingMethod: string | null;
+  timeToCompetence: string | null;
+}
+interface OnboardingBucket { answer: string; venues: OnboardingVenue[] }
+interface OnboardingSummary {
+  trainingMethod: OnboardingBucket[];
+  timeToCompetence: OnboardingBucket[];
+  totalAnswered: number;
+}
+
 interface TechCheckData {
   whatsapp?: WhatsAppSummary;
   knowledgeBase?: KbSummary;
+  onboarding?: OnboardingSummary;
   categories: Category[];
   totalAnswers: number;
   totalVenues: number;
@@ -165,6 +190,13 @@ function downloadVenueReport(v: VenueDrilldown) {
   lines.push(`- **Tools recorded:** ${v.toolCount}`);
   lines.push(`- **Tools rated:** ${v.npsCount}${v.avgNps != null ? ` · **Overall NPS avg:** ${v.avgNps.toFixed(1)}/10` : ''}`);
   lines.push('');
+  if (v.trainingMethod || v.timeToCompetence) {
+    lines.push('## Staff onboarding');
+    lines.push('');
+    if (v.trainingMethod)   lines.push(`- **How new staff are trained:** ${v.trainingMethod}`);
+    if (v.timeToCompetence) lines.push(`- **Time to full competence:** ${v.timeToCompetence}`);
+    lines.push('');
+  }
   if (v.biggestChallenge) {
     lines.push('## Biggest challenge');
     lines.push('');
@@ -222,6 +254,8 @@ export default function TechCheckSummary() {
   const [openTool, setOpenTool] = useState<string | null>(null);
   const [openWhatsapp, setOpenWhatsapp] = useState<'yes' | 'no' | null>(null);
   const [openKb, setOpenKb] = useState<'yes' | 'no' | null>(null);
+  // Key = `${question}:${answer}` of the open onboarding bucket.
+  const [openOnboarding, setOpenOnboarding] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   // Drilldown section state — collapsed by default so 600+ venues don't
   // dominate the page. Search filters by business name / location /
@@ -514,6 +548,20 @@ export default function TechCheckSummary() {
                                 ↓ Download report (.md)
                               </button>
                             </div>
+
+                            {(v.trainingMethod || v.timeToCompetence) && (
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wider text-gray-500 font-medium mb-1">Staff onboarding</p>
+                                <dl className="text-xs sm:text-sm text-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+                                  {v.trainingMethod && (
+                                    <div><dt className="inline text-gray-500">Trains new staff by: </dt><dd className="inline">{v.trainingMethod}</dd></div>
+                                  )}
+                                  {v.timeToCompetence && (
+                                    <div><dt className="inline text-gray-500">Fully competent in: </dt><dd className="inline">{v.timeToCompetence}</dd></div>
+                                  )}
+                                </dl>
+                              </div>
+                            )}
 
                             {v.biggestChallenge && (
                               <div>
@@ -841,6 +889,117 @@ export default function TechCheckSummary() {
                 or the column may not be populated yet.
               </p>
             )}
+          </div>
+        );
+      })()}
+
+      {/* Staff onboarding panel — the two onboarding questions on the form.
+          Each answer is a bar; click it for the venue list + CSV. */}
+      {data.onboarding && (() => {
+        const o = data.onboarding;
+        const exportCsv = (question: string, b: OnboardingBucket) => {
+          const header = [
+            'Question', 'Answer', 'Business', 'Contact', 'Email', 'Phone',
+            'Location', 'Sites', 'Vertical', 'Trains new staff by', 'Fully competent in', 'Submitted',
+          ];
+          const rows = b.venues.map(v => [
+            question, b.answer, v.businessName || '', v.contactName || '', v.contactEmail || '',
+            v.phoneNumber || '', v.location || '', v.numberOfLocations || '', v.vertical || '',
+            v.trainingMethod || '', v.timeToCompetence || '', v.created_at?.slice(0, 10) || '',
+          ]);
+          const date = new Date().toISOString().slice(0, 10);
+          const slug = b.answer.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+          downloadCsv(`onboarding-${slug}-${date}.csv`, [header, ...rows]);
+        };
+        const Group = ({ id, title, buckets }: { id: string; title: string; buckets: OnboardingBucket[] }) => {
+          const total = buckets.reduce((s, b) => s + b.venues.length, 0);
+          return (
+            <div>
+              <p className="text-sm font-semibold text-brand-green mb-2">{title}</p>
+              {buckets.length === 0 && <p className="text-[11px] text-gray-400 italic">No answers yet.</p>}
+              <ul className="space-y-1.5">
+                {buckets.map(b => {
+                  const key = `${id}:${b.answer}`;
+                  const open = openOnboarding === key;
+                  const pct = total ? Math.round((b.venues.length / total) * 100) : 0;
+                  return (
+                    <li key={key}>
+                      <button
+                        onClick={() => setOpenOnboarding(open ? null : key)}
+                        className="w-full text-left min-h-[44px] sm:min-h-0"
+                        aria-expanded={open}
+                      >
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="text-gray-800">{b.answer}</span>
+                          <span className="text-gray-500 whitespace-nowrap">{b.venues.length} · {pct}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-gray-100 mt-1 overflow-hidden">
+                          <div className="h-full bg-brand-lime" style={{ width: `${pct}%` }} />
+                        </div>
+                      </button>
+                      {open && (
+                        <div className="mt-2 bg-gray-50 rounded-md p-3 border border-gray-200">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="text-[11px] font-medium text-brand-green">
+                              {b.venues.length} {b.venues.length === 1 ? 'venue' : 'venues'} answered “{b.answer}”
+                            </p>
+                            <button
+                              onClick={() => exportCsv(title, b)}
+                              className="text-[11px] text-gray-500 hover:text-brand-green"
+                              title={`Export these ${b.venues.length} venues as CSV`}
+                            >
+                              ↓ CSV
+                            </button>
+                          </div>
+                          <ul className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                            {b.venues.map(v => (
+                              <li key={v.id} className="text-xs">
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <span className="font-medium text-gray-900">{v.businessName || '—'}</span>
+                                  {v.vertical && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white text-brand-green whitespace-nowrap">{v.vertical}</span>
+                                  )}
+                                </div>
+                                <div className="text-gray-500 flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                                  {v.contactName && <span>{v.contactName}</span>}
+                                  {v.contactEmail && (
+                                    <a href={`mailto:${v.contactEmail}`} className="text-brand-green underline">{v.contactEmail}</a>
+                                  )}
+                                  {v.phoneNumber && (
+                                    <a href={`tel:${v.phoneNumber.replace(/\s+/g, '')}`} className="text-brand-green underline">{v.phoneNumber}</a>
+                                  )}
+                                  {v.location && <span>{v.location}</span>}
+                                  {v.numberOfLocations && <span>{v.numberOfLocations} site{v.numberOfLocations === '1' ? '' : 's'}</span>}
+                                </div>
+                                <div className="text-gray-500 mt-0.5">
+                                  {id === 'training' ? (v.timeToCompetence && <>Fully competent in {v.timeToCompetence}</>) : (v.trainingMethod && <>Trains by {v.trainingMethod.toLowerCase()}</>)}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        };
+        return (
+          <div className="bg-white rounded-xl border border-gray-200 p-4 mb-3">
+            <div className="mb-3">
+              <h3 className="font-semibold text-gray-900">Staff onboarding</h3>
+              <p className="text-[11px] text-gray-500">
+                How venues train new starters and how long it takes them to be fully competent. Click an answer to see the venues.
+                {' '}
+                <span className="text-gray-400">({o.totalAnswered} answered)</span>
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <Group id="training" title="How do you train new staff?" buckets={o.trainingMethod} />
+              <Group id="competence" title="Time to full competence" buckets={o.timeToCompetence} />
+            </div>
           </div>
         );
       })()}

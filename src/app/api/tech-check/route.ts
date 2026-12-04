@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getTechStackEntries, getBusinessSubmissions, getWhatsappResponses, getKnowledgeBaseResponses, getNpsScores } from '@/lib/stackcollect';
+import { getOnboardingResponses, type OnboardingSummary } from '@/lib/onboarding-answers';
 
 // Internal only — gated by the auth proxy (not in PUBLIC_PREFIXES).
 // Returns the "tech check" answers grouped by category → tool → venues.
@@ -56,6 +57,10 @@ export interface TechCheckVenueDrilldown {
   // (persisted back to business_submissions.recommendations). Usually
   // pipe-separated bullets, occasionally longer narrative.
   recommendations: string | null;
+  // Staff onboarding answers from the form (read from `submissions`, matched
+  // on email + business name). Null when they weren't asked or not matched.
+  trainingMethod: string | null;
+  timeToCompetence: string | null;
   byCategory: Array<{
     category: string;
     tools: Array<{ tool: string; nps: number | null; comment: string | null }>;
@@ -69,12 +74,17 @@ export interface TechCheckVenueDrilldown {
 
 export async function GET() {
   try {
-    const [entries, businesses, whatsapp, knowledgeBase, npsAll] = await Promise.all([
+    const [entries, businesses, whatsapp, knowledgeBase, npsAll, onboarding] = await Promise.all([
       getTechStackEntries(),
       getBusinessSubmissions(true),
       getWhatsappResponses(),
       getKnowledgeBaseResponses(),
       getNpsScores(),
+      // A failure here must not take the whole Tech Check page down.
+      getOnboardingResponses().catch((e): OnboardingSummary => {
+        console.error('[tech-check] onboarding answers failed', e);
+        return { trainingMethod: [], timeToCompetence: [], totalAnswered: 0, venues: [] };
+      }),
     ]);
 
     // Build a fast lookup so we can attach venue details to each entry once.
@@ -187,6 +197,17 @@ export async function GET() {
     //      doesn't disappear.
     // ============================================================
     const norm = (s: string | null | undefined) => (s || '').toLowerCase().trim().replace(/\s+/g, ' ');
+
+    // Onboarding answers by email (newest first, as returned). A venue row
+    // takes the answer whose business name matches, else the newest for that
+    // email — the same rule stack-review uses to find the portal copy.
+    const onboardingByEmail = new Map<string, typeof onboarding.venues>();
+    for (const o of onboarding.venues) {
+      const k = norm(o.contactEmail);
+      if (!k) continue;
+      if (!onboardingByEmail.has(k)) onboardingByEmail.set(k, []);
+      onboardingByEmail.get(k)!.push(o);
+    }
     const npsByBusinessId = new Map<string, typeof npsAll>();
     for (const n of npsAll) {
       const key = n.submission_id || n.external_id;
@@ -293,6 +314,11 @@ export async function GET() {
           npsCount: allScores.length,
           avgNps,
           recommendations: b.recommendations || null,
+          ...(() => {
+            const cands = onboardingByEmail.get(norm(b.contact_email)) || [];
+            const o = cands.find(c => norm(c.businessName) === norm(b.business_name)) ?? cands[0];
+            return { trainingMethod: o?.trainingMethod ?? null, timeToCompetence: o?.timeToCompetence ?? null };
+          })(),
           byCategory,
           extraNps,
         };
@@ -302,6 +328,11 @@ export async function GET() {
     return NextResponse.json({
       whatsapp,
       knowledgeBase,
+      onboarding: {
+        trainingMethod: onboarding.trainingMethod,
+        timeToCompetence: onboarding.timeToCompetence,
+        totalAnswered: onboarding.totalAnswered,
+      },
       categories,
       totalAnswers,
       totalVenues: totalVenues.size,
