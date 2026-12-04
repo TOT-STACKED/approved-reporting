@@ -61,13 +61,25 @@ export function verifySessionCookie(cookie: string | undefined | null): { slug: 
 
 // Links for partners removed from the platform stop resolving here, so every
 // route that reads the token map turns them away.
-export function getTokenMap(): Record<string, string> {
-  let map: Record<string, string>;
+//
+// PARTNER_TOKENS is the main map. Any PARTNER_TOKENS_<NAME> var is merged in
+// too, so a new partner's link can be added as its own var without rewriting
+// (or even reading) the main one.
+function parseTokenVar(raw: string | undefined): Record<string, string> {
   try {
-    map = JSON.parse(process.env.PARTNER_TOKENS || '{}');
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
   }
+}
+
+export function getTokenMap(): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('PARTNER_TOKENS_')) Object.assign(map, parseTokenVar(value));
+  }
+  Object.assign(map, parseTokenVar(process.env.PARTNER_TOKENS));
   return Object.fromEntries(Object.entries(map).filter(([, slug]) => !isRemovedPartner(slug)));
 }
 
