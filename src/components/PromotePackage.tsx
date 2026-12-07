@@ -7,10 +7,13 @@
 // open an email to the team with the partner's name already in the subject,
 // so a request always arrives saying who it's from.
 
+import { BADGE_FILES } from './PromoteHero';
+
 const CONTACT = 'hello@wearestacked.io';
 const SITE = 'https://www.wearestacked.io';
 
-type Action = { label: string; href: string; external?: boolean } | { label: string; note: true };
+type Link = { label: string; href: string; external?: boolean; download?: boolean };
+type Action = (Link & { more?: Link[] }) | { label: string; note: true };
 
 type Benefit = {
   amount: string; // "✓" or a number
@@ -36,7 +39,16 @@ function benefits(partnerName: string, slug: string): Benefit[] {
       amount: '✓',
       title: 'Stacked Promote Partner badge',
       body: 'Use the badge on your website and sales materials.',
-      action: { label: 'Request your badge', href: ask(partnerName, 'Promote Partner badge') },
+      action: {
+        label: 'Download badge',
+        href: BADGE_FILES.png,
+        download: true,
+        more: [
+          { label: 'SVG', href: BADGE_FILES.svg, download: true },
+          { label: 'Wide strip', href: BADGE_FILES.strip, download: true },
+          { label: 'Strip SVG', href: BADGE_FILES.stripSvg, download: true },
+        ],
+      },
     },
     {
       amount: '✓',
@@ -102,7 +114,7 @@ export default function PromotePackage({ partnerName, slug }: { partnerName: str
         {list.map(b => (
           <li key={b.title} className="flex gap-3 rounded-xl bg-brand-cream-soft border border-gray-200 p-4">
             <span
-              className="flex-none w-10 h-10 rounded-xl bg-tile-lavender text-tile-lavender-ink font-bold flex items-center justify-center tabular-nums"
+              className="flex-none w-10 h-10 rounded-xl bg-brand-green text-brand-cream-soft font-bold flex items-center justify-center tabular-nums"
               aria-hidden={b.amount === '✓'}
             >
               {b.amount}
@@ -114,13 +126,19 @@ export default function PromotePackage({ partnerName, slug }: { partnerName: str
                 {'note' in b.action ? (
                   <span className="text-gray-400">{b.action.label}</span>
                 ) : (
-                  <a
-                    href={b.action.href}
-                    {...(b.action.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    className="font-medium text-brand-orange hover:underline"
-                  >
-                    {b.action.label} →
-                  </a>
+                  <span className="flex flex-wrap gap-x-3 gap-y-1">
+                    {[b.action, ...(b.action.more || [])].map((l, i) => (
+                      <a
+                        key={l.href}
+                        href={l.href}
+                        {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                        {...(l.download ? { download: '' } : {})}
+                        className={i === 0 ? 'font-medium text-brand-orange hover:underline' : 'text-gray-500 hover:underline'}
+                      >
+                        {l.label}{i === 0 ? ' →' : ''}
+                      </a>
+                    ))}
+                  </span>
                 )}
               </p>
             </div>

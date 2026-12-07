@@ -13,6 +13,7 @@ import SectionIcon from '@/components/SectionIcon';
 import LockedLeadDetail from '@/components/LockedLeadDetail';
 import AccountSetupCard from '@/components/AccountSetupCard';
 import PromotePackage from '@/components/PromotePackage';
+import PromoteHero from '@/components/PromoteHero';
 import type { PartnerTier } from '@/lib/partner-tier';
 import { LEAD_STATUS_EXPLAINER } from '@/lib/lead-status';
 import {
@@ -281,11 +282,11 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
   const totalEngagements = activities.reduce((s, a) => s + a.engagements, 0);
 
   return (
-    <div className="min-h-screen surface-lavender">
+    <div className={`min-h-screen ${tier === 'promote' ? 'bg-brand-cream-soft' : 'surface-lavender'}`}>
       {/* Standalone header. Deep-ink bar on the pastel ground — the design
           system inverts chrome against the surface hue rather than sitting a
           white bar on top of it. */}
-      <nav className="bg-tile-lavender-ink px-4 sm:px-6 py-3 sticky top-0 z-30">
+      <nav className={`${tier === 'promote' ? 'bg-brand-green' : 'bg-tile-lavender-ink'} px-4 sm:px-6 py-3 sticky top-0 z-30`}>
         <div className="max-w-5xl mx-auto flex items-center">
           <div className="flex items-center gap-3">
             <img
@@ -309,6 +310,8 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
             /dashboard means they already have an account. */}
         {!tokenOverride && <AccountSetupCard token={token} partnerName={partner.name} />}
 
+        {tier === 'promote' && <PromoteHero partnerName={partner.name} />}
+
         <ScoreHeadline score={score} />
 
         {/* KPI Cards — MAL → MQL → SQL → Won.
@@ -331,12 +334,12 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-4">
-              <div className="bg-brand-sky rounded-2xl p-4 sm:p-5 text-brand-green shadow-sm" title={LEAD_STATUS_EXPLAINER.MQL}>
+              <div className="bg-tile-lavender rounded-2xl p-4 sm:p-5 text-brand-green" title={LEAD_STATUS_EXPLAINER.MQL}>
                 <p className="text-2xl sm:text-3xl font-bold">{community.mql.toLocaleString()}</p>
                 <p className="text-xs sm:text-sm font-medium opacity-75 mt-1">MQL · across Stacked</p>
                 <p className="text-[10px] opacity-60 mt-0.5">Marketing Qualified</p>
               </div>
-              <div className="bg-brand-lime rounded-2xl p-4 sm:p-5 text-brand-green shadow-sm" title={LEAD_STATUS_EXPLAINER.SQL}>
+              <div className="bg-tile-lavender rounded-2xl p-4 sm:p-5 text-brand-green" title={LEAD_STATUS_EXPLAINER.SQL}>
                 <p className="text-2xl sm:text-3xl font-bold">{community.sql.toLocaleString()}</p>
                 <p className="text-xs sm:text-sm font-medium opacity-90 mt-1">SQL · across Stacked</p>
                 <p className="text-[10px] opacity-75 mt-0.5">Sales Qualified</p>
