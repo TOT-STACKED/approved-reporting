@@ -317,23 +317,32 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
             their name, which understates the thing they're buying into. */}
         {tier === 'promote' && community && (
           <>
-            <p className="text-xs text-gray-500 mb-2">
-              What Stacked is working right now, across the whole community.
-            </p>
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 mb-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-semibold text-brand-green">The Stacked community pipeline</h2>
+                <p className="text-xs text-gray-500">
+                  Every lead Stacked is working across the community, not just yours.
+                </p>
+              </div>
+              <p className="text-xs sm:text-sm text-brand-green">
+                Your leads:{' '}
+                <span className="font-bold">{(mqlCount + sqlCount + closedWon).toLocaleString()}</span>
+              </p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-4">
               <div className="bg-brand-sky rounded-2xl p-4 sm:p-5 text-brand-green shadow-sm" title={LEAD_STATUS_EXPLAINER.MQL}>
                 <p className="text-2xl sm:text-3xl font-bold">{community.mql.toLocaleString()}</p>
-                <p className="text-xs sm:text-sm font-medium opacity-75 mt-1">MQL</p>
+                <p className="text-xs sm:text-sm font-medium opacity-75 mt-1">MQL · across Stacked</p>
                 <p className="text-[10px] opacity-60 mt-0.5">Marketing Qualified</p>
               </div>
               <div className="bg-brand-lime rounded-2xl p-4 sm:p-5 text-brand-green shadow-sm" title={LEAD_STATUS_EXPLAINER.SQL}>
                 <p className="text-2xl sm:text-3xl font-bold">{community.sql.toLocaleString()}</p>
-                <p className="text-xs sm:text-sm font-medium opacity-90 mt-1">SQL</p>
+                <p className="text-xs sm:text-sm font-medium opacity-90 mt-1">SQL · across Stacked</p>
                 <p className="text-[10px] opacity-75 mt-0.5">Sales Qualified</p>
               </div>
               <div className="bg-brand-green rounded-2xl p-4 sm:p-5 text-white shadow-sm">
                 <p className="text-2xl sm:text-3xl font-bold">{community.closedWon.toLocaleString()}</p>
-                <p className="text-xs sm:text-sm font-medium opacity-90 mt-1">Closed Won</p>
+                <p className="text-xs sm:text-sm font-medium opacity-90 mt-1">Closed Won · across Stacked</p>
                 <p className="text-[10px] opacity-75 mt-0.5">Deals done with partners</p>
               </div>
             </div>
