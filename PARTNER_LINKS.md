@@ -79,3 +79,8 @@ renders the zero state until one is added.)_
 | Rotageek | `rotageek` | https://partners.wearestacked.io/p/39daf7f05a704829 |
 | All Gravy | `all-gravy` | https://partners.wearestacked.io/p/57af50433d182298 |
 | Trifft | `trifft` | https://partners.wearestacked.io/p/7fddf6dc70b17561 |
+| Growdash | `growdash` | https://partners.wearestacked.io/p/d3b33675f08e0575 |
+
+_Growdash added 2026-12-07 as a Promote partner. Its token lives in its own Netlify var,
+`PARTNER_TOKENS_GROWDASH` (same pattern as BrandPay), not in `PARTNER_TOKENS`. Its
+marketplace row in Airtable was created with the slug `growdash-2`; it should be `growdash`._
