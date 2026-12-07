@@ -12,6 +12,7 @@ import LeadStatusGlossary from '@/components/LeadStatusGlossary';
 import SectionIcon from '@/components/SectionIcon';
 import LockedLeadDetail from '@/components/LockedLeadDetail';
 import AccountSetupCard from '@/components/AccountSetupCard';
+import PromotePackage from '@/components/PromotePackage';
 import type { PartnerTier } from '@/lib/partner-tier';
 import { LEAD_STATUS_EXPLAINER } from '@/lib/lead-status';
 import {
@@ -440,6 +441,8 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
         {/* Lead Progress. On Promote the rows never arrive from the API, so
             this renders the locked panel instead of an empty table. */}
         {tier === 'promote' && <LockedLeadDetail community={community} />}
+
+        {tier === 'promote' && <PromotePackage partnerName={partner.name} slug={partner.slug} />}
 
         {tier === 'approved' && (
         <div className="bg-white rounded-xl border border-gray-200 p-5 sm:p-6 mb-6 sm:mb-8">

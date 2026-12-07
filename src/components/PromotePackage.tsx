@@ -1,0 +1,132 @@
+// "Your Promote package" — every benefit a Promote partner pays for, each with
+// the one thing they can do about it from here. Shown on Promote dashboards
+// only. Keep the list in step with the Promote sales page and the Promote
+// Partner Benefits section of wearestacked.io/terms.
+//
+// Benefits the team delivers by hand (badge, Bite Size, newsletter, events)
+// open an email to the team with the partner's name already in the subject,
+// so a request always arrives saying who it's from.
+
+const CONTACT = 'hello@wearestacked.io';
+const SITE = 'https://www.wearestacked.io';
+
+type Action = { label: string; href: string; external?: boolean } | { label: string; note: true };
+
+type Benefit = {
+  amount: string; // "✓" or a number
+  title: string;
+  body: string;
+  action: Action;
+};
+
+function ask(partnerName: string, what: string): string {
+  const subject = `${partnerName}: ${what}`;
+  return `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}`;
+}
+
+function benefits(partnerName: string, slug: string): Benefit[] {
+  return [
+    {
+      amount: '✓',
+      title: 'Enhanced listing with enquiry capture',
+      body: 'Your marketplace listing with logo, description, link and an enquiry form that sends operator enquiries straight to you.',
+      action: { label: 'View your listing', href: `${SITE}/partners/${slug}`, external: true },
+    },
+    {
+      amount: '✓',
+      title: 'Stacked Promote Partner badge',
+      body: 'Use the badge on your website and sales materials.',
+      action: { label: 'Request your badge', href: ask(partnerName, 'Promote Partner badge') },
+    },
+    {
+      amount: '✓',
+      title: 'Stacked Score widget for your website',
+      body: 'Shows your Stacked Score with operator reviews built in.',
+      action: { label: 'Coming soon', note: true },
+    },
+    {
+      amount: '✓',
+      title: 'Promote analytics page',
+      body: 'Your full score breakdown, plus a score card your sales team can use.',
+      action: { label: 'This page', href: '#' },
+    },
+    {
+      amount: '60',
+      title: 'Venues lookups a year',
+      body: 'Up to 5 a month. See which UK venues use a product.',
+      action: { label: 'Open Venues', href: '/venues' },
+    },
+    {
+      amount: '1',
+      title: 'Bite Size demo episode a year',
+      body: 'Shared on YouTube, TikTok and LinkedIn.',
+      action: { label: 'Book your episode', href: ask(partnerName, 'Bite Size episode') },
+    },
+    {
+      amount: '✓',
+      title: 'Newsletter inclusion',
+      body: 'At least 1 feature in the Stacked newsletter a year.',
+      action: { label: 'Plan your feature', href: ask(partnerName, 'newsletter feature') },
+    },
+    {
+      amount: '4',
+      title: 'Stacked events a year',
+      body: '1 place at each of 4 Stacked-owned events.',
+      action: { label: 'Book a place', href: ask(partnerName, 'event place') },
+    },
+  ];
+}
+
+export default function PromotePackage({ partnerName, slug }: { partnerName: string; slug: string }) {
+  const list = benefits(partnerName, slug);
+  return (
+    <section
+      id="your-package"
+      aria-labelledby="your-package-title"
+      className="bg-white rounded-xl border border-gray-200 p-5 sm:p-6 mb-6 sm:mb-8"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 mb-4">
+        <div>
+          <h2 id="your-package-title" className="font-display text-lg text-brand-green uppercase">
+            Your Promote package
+          </h2>
+          <p className="text-sm text-gray-500">Everything in Lite, plus:</p>
+        </div>
+        <a href={`mailto:${CONTACT}?subject=${encodeURIComponent(`${partnerName}: Promote package`)}`}
+           className="text-sm font-medium text-brand-orange hover:underline">
+          Questions? Email the team
+        </a>
+      </div>
+
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {list.map(b => (
+          <li key={b.title} className="flex gap-3 rounded-xl bg-brand-cream-soft border border-gray-200 p-4">
+            <span
+              className="flex-none w-10 h-10 rounded-xl bg-tile-lavender text-tile-lavender-ink font-bold flex items-center justify-center tabular-nums"
+              aria-hidden={b.amount === '✓'}
+            >
+              {b.amount}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-brand-green leading-snug">{b.title}</p>
+              <p className="text-sm text-gray-500 mt-0.5">{b.body}</p>
+              <p className="mt-2 text-sm">
+                {'note' in b.action ? (
+                  <span className="text-gray-400">{b.action.label}</span>
+                ) : (
+                  <a
+                    href={b.action.href}
+                    {...(b.action.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    className="font-medium text-brand-orange hover:underline"
+                  >
+                    {b.action.label} →
+                  </a>
+                )}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
