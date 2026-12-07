@@ -35,6 +35,8 @@ const PUBLIC_PREFIXES = [
   '/api/tech-usage-sync',
   '/venues',
   '/api/venues',
+  '/api/widget/',
+  '/score/',
   '/renewals',
   '/api/renewals/',
   '/field',

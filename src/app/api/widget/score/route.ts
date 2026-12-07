@@ -1,0 +1,28 @@
+import { NextResponse } from 'next/server';
+import { CORS, findPartner } from '@/lib/score-widget';
+
+export const dynamic = 'force-dynamic';
+
+export function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS });
+}
+
+// GET /api/widget/score?partner=<slug> — what the widget shows.
+// Answers { ok: false } for unknown, unpublished or Lite partners, so the
+// widget hides itself instead of rendering a broken badge.
+export async function GET(request: Request) {
+  const slug = new URL(request.url).searchParams.get('partner') || '';
+  try {
+    const p = await findPartner(slug);
+    if (!p) return NextResponse.json({ ok: false }, { status: 404, headers: CORS });
+    const { id: _id, ...partner } = p; // the Airtable record id stays server-side
+    void _id;
+    return NextResponse.json(
+      { ok: true, partner },
+      { headers: { ...CORS, 'Cache-Control': 'public, max-age=300' } },
+    );
+  } catch (e) {
+    console.error('[widget/score]', e);
+    return NextResponse.json({ ok: false }, { status: 500, headers: CORS });
+  }
+}

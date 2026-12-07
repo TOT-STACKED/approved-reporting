@@ -54,7 +54,7 @@ function benefits(partnerName: string, slug: string): Benefit[] {
       amount: '✓',
       title: 'Stacked Score widget for your website',
       body: 'Shows your Stacked Score with operator reviews built in.',
-      action: { label: 'Coming soon', note: true },
+      action: { label: 'Get your widget', href: '#score-widget' },
     },
     {
       amount: '✓',

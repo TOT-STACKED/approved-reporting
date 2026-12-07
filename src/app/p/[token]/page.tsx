@@ -14,6 +14,7 @@ import LockedLeadDetail from '@/components/LockedLeadDetail';
 import AccountSetupCard from '@/components/AccountSetupCard';
 import PromotePackage from '@/components/PromotePackage';
 import PromoteHero from '@/components/PromoteHero';
+import ScoreWidgetPanel from '@/components/ScoreWidgetPanel';
 import type { PartnerTier } from '@/lib/partner-tier';
 import { LEAD_STATUS_EXPLAINER } from '@/lib/lead-status';
 import {
@@ -446,6 +447,8 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
         {tier === 'promote' && <LockedLeadDetail community={community} />}
 
         {tier === 'promote' && <PromotePackage partnerName={partner.name} slug={partner.slug} />}
+
+        <ScoreWidgetPanel slug={partner.slug} partnerName={partner.name} />
 
         {tier === 'approved' && (
         <div className="bg-white rounded-xl border border-gray-200 p-5 sm:p-6 mb-6 sm:mb-8">
