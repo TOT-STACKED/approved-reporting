@@ -10,6 +10,7 @@
 import { BADGE_FILES } from './PromoteHero';
 
 const CONTACT = 'hello@wearestacked.io';
+const MEDIA = 'sara@wearestacked.io'; // Sara runs Bite Size and the newsletter
 const SITE = 'https://www.wearestacked.io';
 
 type Link = { label: string; href: string; external?: boolean; download?: boolean };
@@ -22,9 +23,9 @@ type Benefit = {
   action: Action;
 };
 
-function ask(partnerName: string, what: string): string {
+function ask(partnerName: string, what: string, to: string = CONTACT): string {
   const subject = `${partnerName}: ${what}`;
-  return `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}`;
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}`;
 }
 
 function benefits(partnerName: string, slug: string): Benefit[] {
@@ -72,19 +73,19 @@ function benefits(partnerName: string, slug: string): Benefit[] {
       amount: '1',
       title: 'Bite Size demo episode a year',
       body: 'Shared on YouTube, TikTok and LinkedIn.',
-      action: { label: 'Book your episode', href: ask(partnerName, 'Bite Size episode') },
+      action: { label: 'Book your episode', href: ask(partnerName, 'Bite Size episode', MEDIA) },
     },
     {
       amount: '✓',
       title: 'Newsletter inclusion',
       body: 'At least 1 feature in the Stacked newsletter a year.',
-      action: { label: 'Plan your feature', href: ask(partnerName, 'newsletter feature') },
+      action: { label: 'Plan your feature', href: ask(partnerName, 'newsletter feature', MEDIA) },
     },
     {
       amount: '4',
       title: 'Stacked events a year',
       body: '1 place at each of 4 Stacked-owned events.',
-      action: { label: 'Book a place', href: ask(partnerName, 'event place') },
+      action: { label: 'See Stacked events', href: `${SITE}/events`, external: true },
     },
   ];
 }
