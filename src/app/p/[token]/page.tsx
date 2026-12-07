@@ -446,7 +446,7 @@ export default function SecurePartnerPage({ tokenOverride }: { tokenOverride?: s
             this renders the locked panel instead of an empty table. */}
         {tier === 'promote' && <LockedLeadDetail community={community} />}
 
-        {tier === 'promote' && <PromotePackage partnerName={partner.name} slug={partner.slug} />}
+        {tier === 'promote' && <PromotePackage partnerName={partner.name} slug={partner.slug} token={token} />}
 
         <ScoreWidgetPanel slug={partner.slug} partnerName={partner.name} />
 
