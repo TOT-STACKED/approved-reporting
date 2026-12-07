@@ -19,7 +19,9 @@ export async function GET(request: Request) {
     void _id;
     return NextResponse.json(
       { ok: true, partner },
-      { headers: { ...CORS, 'Cache-Control': 'public, max-age=300' } },
+      // Browser-only caching. A shared (CDN) cache here keyed the response on
+      // the path alone and served one partner's score for every partner.
+      { headers: { ...CORS, 'Cache-Control': 'private, max-age=300', 'Netlify-Vary': 'query=partner' } },
     );
   } catch (e) {
     console.error('[widget/score]', e);
