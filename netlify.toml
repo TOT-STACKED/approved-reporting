@@ -4,3 +4,9 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# The Stacked Score widget's fonts load on partners' own sites.
+[[headers]]
+  for = "/score/fonts/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"

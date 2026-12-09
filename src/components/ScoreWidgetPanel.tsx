@@ -35,6 +35,7 @@ export default function ScoreWidgetPanel({ slug, partnerName }: { slug: string; 
     host.innerHTML = '';
     const el = document.createElement('div');
     el.className = 'stacked-score';
+    el.setAttribute('data-preview', ''); // partners can't review themselves from here
     el.setAttribute('data-partner', slug);
     if (layout !== 'card') el.setAttribute('data-layout', layout);
     if (theme !== 'light') el.setAttribute('data-theme', theme);
@@ -78,8 +79,9 @@ export default function ScoreWidgetPanel({ slug, partnerName }: { slug: string; 
         Your Stacked Score widget
       </h2>
       <p className="text-sm text-gray-500 mt-1 max-w-2xl">
-        Put your Stacked Score on your own website. Customers can rate {partnerName} straight from it, and every
-        review helps grow your score once the Stacked team has checked it.
+        Put your Stacked Score on your own website, or send customers your review link. They rate {partnerName} from
+        0 to 10, the same question every operator answers in a full Intelligence review. Reviews go straight to
+        Stacked: you never see who reviewed you or what they wrote, and reviews from your own team don&apos;t count.
       </p>
 
       <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-6">

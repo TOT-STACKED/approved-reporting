@@ -15,8 +15,8 @@ export async function GET(request: Request) {
   try {
     const p = await findPartner(slug);
     if (!p) return NextResponse.json({ ok: false }, { status: 404, headers: CORS });
-    const { id: _id, ...partner } = p; // the Airtable record id stays server-side
-    void _id;
+    const { id: _id, domain: _domain, ...partner } = p; // record id and email domain stay server-side
+    void _id; void _domain;
     return NextResponse.json(
       { ok: true, partner },
       // Browser-only caching. A shared (CDN) cache here keyed the response on

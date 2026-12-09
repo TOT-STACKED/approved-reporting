@@ -6,11 +6,15 @@
 <title>Rate your tech on Stacked</title>
 <meta name="robots" content="noindex">
 <style>
-  body{margin:0;background:#FAF3E5;color:#38278F;font-family:system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  body{margin:0;background:#F1F0E9;color:#38278F;font-family:system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
   header{width:100%;box-sizing:border-box;padding:20px 24px;display:flex;justify-content:center}
   header img{height:28px;width:auto}
   main{width:100%;max-width:560px;box-sizing:border-box;padding:8px 16px 48px}
-  .msg{text-align:center;color:#5B4F8C;padding:48px 0}
+  .msg{text-align:center;color:#5A564F;padding:48px 0}
+  /* Inside a partner's widget: no page chrome, the widget's dialog frames it. */
+  html.embed body{min-height:0;background:#F1F0E9}
+  html.embed header{display:none}
+  html.embed main{max-width:none;padding:0}
 </style>
 </head>
 <body>
@@ -18,17 +22,28 @@
 <main id="main"></main>
 <script>
 (function () {
-  var slug = (new URLSearchParams(location.search).get('partner') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  var params = new URLSearchParams(location.search);
+  var slug = (params.get('partner') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  var embed = params.get('embed') === '1' && window.parent !== window;
+  if (embed) document.documentElement.className = 'embed';
   var main = document.getElementById('main');
   if (!slug) { main.innerHTML = '<p class="msg">This review link is missing the partner name.</p>'; return; }
   var el = document.createElement('div');
   el.className = 'stacked-score';
   el.setAttribute('data-partner', slug);
   el.setAttribute('data-layout', 'form');
+  if (embed) el.setAttribute('data-embed', '');
   el.addEventListener('stackedscore:load', function (e) {
-    if (!e.detail || !e.detail.ok) main.innerHTML = '<p class="msg">This partner isn’t taking reviews here yet.</p>';
+    if (!e.detail || !e.detail.ok) main.innerHTML = '<p class="msg">This review link isn’t active yet.</p>';
   });
   main.appendChild(el);
+  // Tell the widget on the partner's page how tall the form is, so it never
+  // scrolls inside a scroll. Only the height crosses, never the answers.
+  if (embed && window.ResizeObserver) {
+    new ResizeObserver(function () {
+      window.parent.postMessage({ type: 'stacked-review:height', height: Math.ceil(main.getBoundingClientRect().height) }, '*');
+    }).observe(main);
+  }
   var s = document.createElement('script');
   s.src = '/score/widget.js';
   document.body.appendChild(s);

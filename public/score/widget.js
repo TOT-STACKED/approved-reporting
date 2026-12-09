@@ -13,6 +13,11 @@
  *   data-partner  required. The partner's marketplace slug (wearestacked.io/partners/<slug>)
  *   data-theme    "light" (default) or "dark"
  *   data-layout   "card" (default), "compact" or "form" (just the review form, used by /review)
+ *   data-preview  set on the partner dashboard preview: the form shows but can't send
+ *
+ * Reviews are scored 0-10 ("how likely are you to recommend"), exactly like the full
+ * Intelligence review, and saved as nps_scores ratings. The card shows the Stacked Score
+ * out of 5, which is that average divided by 2.
  */
 (function () {
   "use strict";
@@ -22,7 +27,10 @@
   var script = document.currentScript;
   var ORIGIN = new URL(script && script.src ? script.src : location.href).origin; // the site that served widget.js
   var API = ORIGIN + "/api/widget";
-  var ROLES = ["Owner or founder", "GM or ops", "Head office", "Frontline team", "Other"];
+  // On a partner's site the form runs in an iframe from our own origin, so the
+  // host page can't read or change what a customer types. On our own review
+  // page (or the partner dashboard preview) it renders in place.
+  var SEALED = location.origin !== ORIGIN;
   var cache = {};
 
   // ---------- fonts ----------
@@ -132,14 +140,30 @@
     "fieldset{border:0;padding:0;margin:0 0 16px}",
     "legend,label.l{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;color:var(--purple)}",
     ".opt{font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}",
-    ".pick{display:flex;gap:6px}",
-    ".pick label{position:relative;cursor:pointer;border-radius:12px}",
+    ".pick{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}",
+    "@media (max-width:440px){.pick{grid-template-columns:repeat(6,minmax(0,1fr))}}",
+    ".pick label{position:relative;cursor:pointer;border-radius:10px;display:flex;align-items:center;justify-content:center;height:44px;background:var(--paper);border:1px solid var(--border);font-family:var(--mono);font-weight:500;font-size:15px;color:var(--purple);transition:background-color .12s,color .12s}",
     ".pick input{position:absolute;opacity:0;width:1px;height:1px}",
-    ".pick svg{width:42px;height:42px;fill:var(--lilac);transition:fill .12s,transform .2s cubic-bezier(.34,1.56,.64,1);display:block}",
-    ".pick label.on svg{fill:var(--purple)}",
-    ".pick label:hover svg{transform:scale(1.1)}",
+    ".pick label:hover{background:var(--lilac)}",
+    ".pick label.on{background:var(--purple);color:#fff;border-color:var(--purple)}",
+    ".ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}",
+    ".tool{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--border);border-radius:14px;padding:6px 8px 6px 14px}",
+    ".tool .tn{font-weight:700;font-size:16px}",
+    ".chip{font-size:12px;font-weight:700;background:var(--sky);color:var(--purple);padding:4px 10px;border-radius:999px;white-space:nowrap}",
+    ".chg{margin-left:auto;border:0;background:none;color:var(--purple);font-weight:700;font-size:14px;text-decoration:underline;min-height:44px;padding:0 8px}",
+    ".tool select{margin:4px 0 6px;flex-basis:100%}",
+    ".sug{list-style:none;margin:6px 0 0;padding:4px;background:#fff;border:1px solid var(--border);border-radius:12px;max-height:240px;overflow:auto}",
+    ".sug:empty{display:none}",
+    ".sug button{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;padding:8px 10px;border-radius:8px;text-align:left;color:var(--purple);font-size:15px;min-height:44px}",
+    ".sug button:hover,.sug button:focus-visible{background:var(--canvas)}",
+    ".sug .cat{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}",
+    ".tick{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--purple);margin:4px 0 14px;cursor:pointer}",
+    ".tick input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--purple);flex:none}",
+    ".dlg.sealed{padding:0;overflow:auto}",
+    ".frame{display:block;width:100%;height:640px;border:0;background:transparent;border-radius:28px}",
+    ":host([data-embed]) .inline .dlg{border:0;background:transparent;padding:22px 20px 18px}",
     ".hint{font-size:13px;color:var(--muted);margin-top:4px;min-height:18px}",
-    "input[type=text],input[type=email],select,textarea{width:100%;font-family:var(--sans);font-size:16px;color:var(--purple);background:var(--paper);border:1px solid var(--border);border-radius:12px;padding:11px 13px}",
+    "input[type=text],input[type=email],input[type=tel],select,textarea{width:100%;font-family:var(--sans);font-size:16px;color:var(--purple);background:var(--paper);border:1px solid var(--border);border-radius:12px;padding:11px 13px}",
     "input::placeholder,textarea::placeholder{color:#827D74}",
     "textarea{min-height:88px;resize:vertical}",
     ".f{margin-bottom:14px}",
@@ -163,41 +187,75 @@
   ].join("\n");
 
   // ---------- review form ----------
+  // Scored exactly like the full Intelligence review: one 0-10 "would you recommend" rating
+  // per tool. The server saves each review as one nps_scores row (score, vendor, category,
+  // comment, name, email, company), so the Stacked Score (average / 2, shown once a tool has
+  // 2+ ratings) and the league table count it the same way as any other rating.
+  var CATS = ["EPOS", "Payments", "Reservations", "Rota & workforce", "Stock & inventory", "Delivery", "Loyalty & marketing", "Guest WiFi", "Connectivity & IT", "Compliance & safety", "Training", "Data & analytics", "Operations", "Other"];
+  var toolsP = null;
+  function getTools() {
+    if (!toolsP) toolsP = fetch(API + "/tools").then(function (r) { return r.json(); }).catch(function () { return []; });
+    return toolsP;
+  }
+  function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function dist(a, b) {
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // Starts-with first, then contains, then close spellings ("tavalis" finds Tevalis).
+  function findTools(list, q) {
+    var n = norm(q), out = [];
+    if (!n) return out;
+    function add(t) { if (out.indexOf(t) < 0) out.push(t); }
+    list.forEach(function (t) { if (norm(t[0]).indexOf(n) === 0) add(t); });
+    list.forEach(function (t) { if (norm(t[0]).indexOf(n) > 0) add(t); });
+    if (n.length >= 4) list.forEach(function (t) { if (dist(n, norm(t[0])) <= (n.length >= 6 ? 2 : 1)) add(t); });
+    return out.slice(0, 6);
+  }
+
   function formHTML(p) {
     var pick = "";
-    for (var i = 1; i <= 5; i++) {
-      pick += '<label title="' + i + ' out of 5"><input type="radio" name="score" value="' + i + '" aria-label="' + i + ' out of 5">' + STAR + "</label>";
+    for (var i = 0; i <= 10; i++) {
+      pick += '<label><input type="radio" name="score" value="' + i + '" aria-label="' + i + ' out of 10">' + i + "</label>";
     }
-    var roles = '<option value="">Choose one</option>' + ROLES.map(function (r) { return "<option>" + esc(r) + "</option>"; }).join("");
     return (
       '<form novalidate>' +
-      '<div class="sig">' + wordmark("wm") + '<span class="lbl">Score</span></div>' +
-      '<h2 class="dsp" id="ss-t">How do you rate ' + esc(p.name) + "?</h2>" +
-      '<p class="lead">Your score feeds ' + poss(p.name) + " Stacked Score, the independent rating built from UK hospitality operators. It takes under a minute.</p>" +
-      '<fieldset><legend>Your score</legend><div class="pick">' + pick + '</div><div class="hint" data-hint>Tap a star</div><div class="err" data-e="score"></div></fieldset>' +
-      '<div class="f"><label class="l" for="ss-r">What\'s it like to use? <span class="opt">(optional)</span></label><textarea id="ss-r" name="review" maxlength="1000" placeholder="What does it do well, and what would you change?"></textarea></div>' +
-      '<div class="two"><div class="f"><label class="l" for="ss-v">Venue or business</label><input id="ss-v" type="text" name="venue" maxlength="120" autocomplete="organization" required><div class="err" data-e="venue"></div></div>' +
-      '<div class="f"><label class="l" for="ss-o">Your role <span class="opt">(optional)</span></label><select id="ss-o" name="role">' + roles + "</select></div></div>" +
-      '<div class="f"><label class="l" for="ss-e">Work email</label><input id="ss-e" type="email" name="email" maxlength="200" autocomplete="email" required><div class="err" data-e="email"></div></div>' +
-      '<p class="fine">We only use your email to check you work in hospitality. It\'s never shown to ' + esc(p.name) + " or published. Every review is checked before it counts.</p>" +
+      '<div class="sig">' + wordmark("wm") + '<span class="lbl">Review</span></div>' +
+      '<h2 class="dsp" id="ss-t">Rate <span data-tname>' + esc(p.name) + "</span></h2>" +
+      '<p class="lead">Takes under a minute. Your review goes to Stacked, the independent UK hospitality tech community. ' + esc(p.name) + " never sees your details or what you write.</p>" +
+      '<fieldset><legend>The tool you\'re rating</legend><div data-tool></div><div class="err" data-e="tool"></div></fieldset>' +
+      '<fieldset><legend id="ss-q">How likely are you to recommend <span data-tname>' + esc(p.name) + '</span> to another operator?</legend>' +
+      '<div class="pick" role="radiogroup" aria-labelledby="ss-q">' + pick + '</div>' +
+      '<div class="ends"><span>0 = not at all</span><span>10 = definitely</span></div><div class="err" data-e="score"></div></fieldset>' +
+      '<div class="f"><label class="l" for="ss-r">Anything to add? <span class="opt">(optional)</span></label><textarea id="ss-r" name="review" maxlength="1000" placeholder="What does it do well, and what would you change?"></textarea></div>' +
+      '<div class="two"><div class="f"><label class="l" for="ss-n">Your name</label><input id="ss-n" type="text" name="name" maxlength="120" autocomplete="name"><div class="err" data-e="name"></div></div>' +
+      '<div class="f"><label class="l" for="ss-p">Mobile</label><input id="ss-p" type="tel" name="phone" maxlength="20" autocomplete="tel" inputmode="tel"><div class="err" data-e="phone"></div></div></div>' +
+      '<div class="f"><label class="l" for="ss-e">Email</label><input id="ss-e" type="email" name="email" maxlength="200" autocomplete="email"><div class="err" data-e="email"></div></div>' +
+      '<div class="f"><label class="l" for="ss-v">Venue or business</label><input id="ss-v" type="text" name="venue" maxlength="120" autocomplete="organization"><div class="err" data-e="venue"></div></div>' +
+      '<label class="tick"><input type="checkbox" name="optin"><span>Send me Stacked\'s Intelligence reports on hospitality tech. Unsubscribe any time.</span></label>' +
+      '<p class="fine">We only use your details to check the review is genuine. They\'re never shared with ' + esc(p.name) + " or published.</p>" +
       '<div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
       '<div class="err" data-e="form"></div>' +
       '<button class="cta" type="submit">Send my review</button>' +
       "</form>"
     );
   }
-  var LABELS = ["", "Poor", "Below par", "Does the job", "Good", "Excellent"];
 
   function thanksHTML(p, res) {
+    var name = esc(res.vendor || p.name);
     return (
       '<div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
-      '<h2 class="dsp" id="ss-t">' + (res.duplicate ? "You've already rated " + esc(p.name) : "Thanks, that's in") + "</h2>" +
+      '<h2 class="dsp" id="ss-t">' + (res.duplicate ? "You've already rated " + name : "Thank you") + "</h2>" +
       '<p class="lead">' + (res.duplicate
         ? "We've got your review on file. One review per person keeps the score honest."
-        : "We check every review before it counts towards " + poss(p.name) + " Stacked Score.") + "</p>" +
-      '<div class="next"><h3 class="dsp">Now score your whole stack</h3>' +
-      "<p>Add the rest of your tech in about 3 minutes and get a free stack score out of 100, plus a written report on your stack.</p>" +
-      '<a href="' + esc(res.stackUrl || p.stackUrl) + '" target="_blank" rel="noopener">Add my stack</a></div>'
+        : "Your review of " + name + " is with us. We check every review before it counts.") + "</p>" +
+      (res.optIn ? '<p class="lead">We\'ll send you the next Stacked Intelligence report.</p>' : "")
     );
   }
 
@@ -205,46 +263,105 @@
     var form = root.querySelector("form");
     var started = Date.now();
     var labels = form.querySelectorAll(".pick label");
-    var hint = form.querySelector("[data-hint]");
-    function paint(n) {
-      for (var i = 0; i < labels.length; i++) labels[i].classList.toggle("on", i < n);
-    }
-    var chosen = 0;
-    for (var i = 0; i < labels.length; i++) {
-      (function (n, lab) {
-        lab.addEventListener("mouseenter", function () { paint(n); hint.textContent = LABELS[n]; });
-        lab.addEventListener("mouseleave", function () { paint(chosen); hint.textContent = chosen ? LABELS[chosen] : "Tap a star"; });
-        lab.querySelector("input").addEventListener("change", function () { chosen = n; paint(n); hint.textContent = LABELS[n]; });
-      })(i + 1, labels[i]);
-    }
+    var toolBox = form.querySelector("[data-tool]");
+    var tool = { name: p.name, cat: p.category || "", custom: false };
+    var chosen = null;
     function err(k, msg) { var el = form.querySelector('[data-e="' + k + '"]'); if (el) el.textContent = msg || ""; }
+    form.addEventListener("input", function (e) { var n = e.target.name; if (n === "name" || n === "phone" || n === "email" || n === "venue") err(n, ""); });
+
+    for (var i = 0; i < labels.length; i++) {
+      (function (n) {
+        labels[n].querySelector("input").addEventListener("change", function () {
+          chosen = n;
+          for (var j = 0; j < labels.length; j++) labels[j].classList.toggle("on", j === n);
+          err("score", "");
+        });
+      })(i);
+    }
+
+    function setName(n) {
+      var spans = root.querySelectorAll("[data-tname]");
+      for (var i = 0; i < spans.length; i++) spans[i].textContent = n || "this tool";
+    }
+    function showChosen() {
+      var html = '<div class="tool"><span class="tn">' + esc(tool.name) + "</span>";
+      if (!tool.custom && tool.cat) html += '<span class="chip">' + esc(tool.cat) + "</span>";
+      html += '<button type="button" class="chg">Change</button>';
+      if (tool.custom) {
+        html += '<select name="cat" aria-label="What kind of tool is it?"><option value="">What kind of tool is it?</option>' +
+          CATS.map(function (c) { return "<option" + (c === tool.cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>";
+      }
+      toolBox.innerHTML = html + "</div>";
+      toolBox.querySelector(".chg").addEventListener("click", showSearch);
+      var sel = toolBox.querySelector("select");
+      if (sel) sel.addEventListener("change", function () { tool.cat = sel.value; err("tool", ""); });
+      setName(tool.name);
+    }
+    function pickTool(t) {
+      tool = t; err("tool", ""); showChosen();
+      var b = toolBox.querySelector(tool.custom ? "select" : ".chg"); if (b) b.focus();
+    }
+    function showSearch() {
+      toolBox.innerHTML = '<input type="text" name="toolq" placeholder="Start typing, e.g. Tevalis" autocomplete="off" aria-label="Which tool are you rating?"><ul class="sug" role="listbox"></ul>';
+      var q = toolBox.querySelector("input"), ul = toolBox.querySelector(".sug");
+      tool = { name: "", cat: "", custom: true };
+      setName("");
+      q.addEventListener("input", function () {
+        var v = q.value.trim();
+        getTools().then(function (list) {
+          if (q.value.trim() !== v) return;
+          var hits = findTools(list, v);
+          var exact = hits.some(function (t) { return norm(t[0]) === norm(v); });
+          ul.innerHTML = hits.map(function (t, i) {
+            return '<li><button type="button" data-i="' + i + '"><b>' + esc(t[0]) + '</b><span class="cat">' + esc(t[1]) + "</span></button></li>";
+          }).join("") + (v.length >= 2 && !exact ? '<li><button type="button" data-new="1">Use “' + esc(v) + '”<span class="cat">Not listed</span></button></li>' : "");
+          var bs = ul.querySelectorAll("button");
+          for (var k = 0; k < bs.length; k++) bs[k].addEventListener("click", function () {
+            if (this.getAttribute("data-new")) pickTool({ name: v, cat: "", custom: true });
+            else { var t = hits[+this.getAttribute("data-i")]; pickTool({ name: t[0], cat: t[1], custom: false }); }
+          });
+        });
+      });
+      q.focus();
+    }
+    showChosen();
+    getTools(); // warm the list so typing feels instant
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      ["score", "venue", "email", "form"].forEach(function (k) { err(k, ""); });
+      ["tool", "score", "name", "phone", "email", "venue", "form"].forEach(function (k) { err(k, ""); });
       var data = {
         partner: p.slug,
+        vendor: tool.name,
+        category: tool.cat,
         score: chosen,
-        review: form.review.value,
-        venue: form.venue.value.trim(),
-        role: form.role.value,
+        comment: form.review.value.trim(),
+        name: form.querySelector("[name=name]").value.trim(),
+        phone: form.phone.value.trim(),
         email: form.email.value.trim(),
+        company: form.venue.value.trim(),
+        opt_in: form.optin.checked,
         website: form.website.value,
         page: location.href,
         elapsed: Date.now() - started,
       };
       var bad = false;
-      if (!data.score) { err("score", "Pick a score from 1 to 5"); bad = true; }
-      if (data.venue.length < 2) { err("venue", "Add your venue or business name"); bad = true; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) { err("email", "Add a valid work email"); bad = true; }
-      if (bad) return;
+      if (!data.vendor) { err("tool", "Pick the tool you're rating"); bad = true; }
+      else if (!data.category) { err("tool", "Choose what kind of tool it is"); bad = true; }
+      if (data.score === null) { err("score", "Pick a score from 0 to 10"); bad = true; }
+      if (data.name.length < 2) { err("name", "Add your name"); bad = true; }
+      if (data.phone.replace(/\D/g, "").length < 10) { err("phone", "Add your mobile number"); bad = true; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) { err("email", "Add a valid email"); bad = true; }
+      if (data.company.length < 2) { err("venue", "Add your venue or business name"); bad = true; }
+      if (!bad && p.preview) { err("form", "This is a preview, so reviews are switched off. Customers send theirs from your website or review link."); return; }
+      if (bad) { var first = form.querySelector(".err:not(:empty)"); if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" }); return; }
 
       var btn = form.querySelector("button[type=submit]");
       btn.disabled = true; btn.textContent = "Sending…";
       fetch(API + "/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
         .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
         .then(function (res) {
-          if (res.ok) return onDone(res);
+          if (res.ok) { res.optIn = data.opt_in; res.vendor = data.vendor; return onDone(res); }
           if (res.errors) Object.keys(res.errors).forEach(function (k) { err(k, res.errors[k]); });
           else err("form", res.error || "Something went wrong. Please try again.");
           btn.disabled = false; btn.textContent = "Send my review";
@@ -260,7 +377,7 @@
   function openModal(shadow, p, opener) {
     var ov = document.createElement("div");
     ov.className = "ov";
-    ov.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ss-t"><button class="x" type="button" aria-label="Close">×</button><div class="body">' + formHTML(p) + "</div></div>";
+    ov.innerHTML = '<div class="dlg' + (SEALED ? " sealed" : "") + '" role="dialog" aria-modal="true" aria-label="Rate ' + esc(p.name) + ' on Stacked"><button class="x" type="button" aria-label="Close">×</button><div class="body">' + (SEALED ? frameHTML(p) : formHTML(p)) + "</div></div>";
     shadow.appendChild(ov);
     var prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
@@ -275,14 +392,34 @@
     ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
     ov.querySelector(".x").addEventListener("click", close);
     var body = ov.querySelector(".body");
-    wireForm(body, p, function (res) {
+    if (SEALED) wireFrame(body, p);
+    else wireForm(body, p, function (res) {
       body.innerHTML = thanksHTML(p, res) + '<button class="ghost" type="button">Close</button>';
       body.querySelector(".ghost").addEventListener("click", close);
       track("review_submitted", p);
     });
-    var first = ov.querySelector(".pick input");
+    var first = ov.querySelector(SEALED ? "iframe" : ".tool .chg");
     if (first) first.focus();
     track("review_opened", p);
+  }
+
+  function frameHTML(p) {
+    return '<iframe class="frame" title="Rate ' + esc(p.name) + ' on Stacked" src="' + ORIGIN + "/score/review.html?embed=1&partner=" + encodeURIComponent(p.slug) + '"></iframe>';
+  }
+  // The iframe tells us its height (and when a review is sent); nothing else crosses.
+  function wireFrame(root, p) {
+    var f = root.querySelector("iframe");
+    function onMsg(e) {
+      if (!f.isConnected) { window.removeEventListener("message", onMsg); return; }
+      if (e.origin !== ORIGIN || e.source !== f.contentWindow) return;
+      var d = e.data || {};
+      if (d.type === "stacked-review:height" && d.height > 0) f.style.height = Math.min(d.height, 4000) + "px";
+      if (d.type === "stacked-review:sent") track("review_submitted", p);
+    }
+    window.addEventListener("message", onMsg);
+  }
+  function tellParent(msg) {
+    try { if (window.parent !== window) window.parent.postMessage(msg, "*"); } catch (e) {}
   }
 
   function track(name, p) {
@@ -310,16 +447,28 @@
         host.dispatchEvent(new CustomEvent("stackedscore:load", { detail: { ok: false } }));
         return;
       }
-      var p = res.partner;
+      var p = {};
+      for (var k in res.partner) p[k] = res.partner[k];
+      p.preview = host.hasAttribute("data-preview");
       setTimeout(function () { host.dispatchEvent(new CustomEvent("stackedscore:load", { detail: { ok: true, partner: p } })); }, 0);
       var html = "<style>" + CSS + "</style>";
       var brand = '<a class="brand" href="' + esc(p.profileUrl) + '" target="_blank" rel="noopener" aria-label="Stacked Score: see ' + esc(p.name) + ' on Stacked">' + wordmark("wm") + '<span class="lbl">Score</span></a>';
 
       if (layout === "form") {
+        if (SEALED) {
+          html += '<div class="inline"><div class="dlg sealed"><div class="body">' + frameHTML(p) + "</div></div></div>";
+          shadow.innerHTML = html;
+          wireFrame(shadow.querySelector(".body"), p);
+          return;
+        }
         html += '<div class="inline"><div class="dlg"><div class="body">' + formHTML(p) + "</div></div></div>";
         shadow.innerHTML = html;
         var body = shadow.querySelector(".body");
-        wireForm(body, p, function (r) { body.innerHTML = thanksHTML(p, r); track("review_submitted", p); });
+        wireForm(body, p, function (r) {
+          body.innerHTML = thanksHTML(p, r);
+          track("review_submitted", p);
+          tellParent({ type: "stacked-review:sent" });
+        });
         return;
       }
 

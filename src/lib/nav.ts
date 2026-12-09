@@ -16,6 +16,7 @@ export const NAV: NavNode[] = [
     label: 'Insights',
     items: [
       { href: '/tech-check', label: 'Tech Check' },
+      { href: '/partner-reviews', label: 'Partner reviews' },
       { href: '/analytics', label: 'Analytics' },
     ],
   },
