@@ -1084,8 +1084,12 @@ export async function getPartnerScoreIntelligence(partnerName: string): Promise<
     passives,
     detractors,
     bySource,
-    // Already ordered newest-first by getNpsScores.
-    recent: mine.slice(0, 10).map(r => ({
+    // Already ordered newest-first by getNpsScores. Reviews sent through a
+    // partner's own review link or widget ('partner-review') count in every
+    // score above but are never listed here: this list reaches the partner,
+    // and those customers were told the partner won't see their venue or
+    // words. The team sees them on /partner-reviews.
+    recent: mine.filter(r => r.touchpoint !== 'partner-review').slice(0, 10).map(r => ({
       id: r.id,
       created_at: r.created_at,
       source: r.source,
