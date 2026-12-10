@@ -6,7 +6,7 @@ import { canSeeLeadDetail } from '@/lib/partner-tier';
 import { tierForSlug } from '@/lib/partner-package';
 import { getPartnerList } from '@/lib/airtable';
 import { getAllLeads } from '@/lib/leads';
-import { getTechStackEntries, getBusinessSubmissions, getToolUsageStats, getPOSMarketShare, getNpsScores, rollupNpsByVendor, matchTermsForPartner } from '@/lib/stackcollect';
+import { getTechStackEntries, getBusinessSubmissions, getToolUsageStats, getPOSMarketShare, getNpsScores, excludeTestNpsRows, rollupNpsByVendor, matchTermsForPartner } from '@/lib/stackcollect';
 
 // Lazy-init so a missing/misconfigured OPENAI_API_KEY surfaces as a clean
 // JSON error from the handler rather than crashing the whole route module on
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       getBusinessSubmissions(),
       getToolUsageStats(),
       getPOSMarketShare(),
-      getNpsScores(),
+      getNpsScores().then(excludeTestNpsRows),
     ]);
 
     // Resolve partner from slug (if provided) — used to scope answers

@@ -112,6 +112,8 @@ export async function findPartner(rawSlug: string): Promise<WidgetPartner | null
 const SC_URL = process.env.STACKCOLLECT_SUPABASE_URL;
 const SC_KEY = process.env.STACKCOLLECT_SUPABASE_KEY;
 export const REVIEW_TOUCHPOINT = 'partner-review';
+// Reviews from @wearestacked.io: saved, but excluded from every score.
+export const REVIEW_TEST_TOUCHPOINT = 'partner-review-test';
 
 type Tool = [name: string, category: string, isPartner: 0 | 1];
 const TOOL_LIST = TOOLS as Tool[];
@@ -172,7 +174,7 @@ export type PartnerReview = {
   page: string;
 };
 
-export async function saveRating(r: PartnerReview) {
+export async function saveRating(r: PartnerReview, test = false) {
   const res = await sc('nps_scores', {
     method: 'POST',
     headers: { Prefer: 'return=minimal' },
@@ -180,7 +182,7 @@ export async function saveRating(r: PartnerReview) {
       // 'techstackreview' is the source the Intelligence form uses; the table
       // only allows it and 'toast-support-bot'. touchpoint tells them apart.
       source: 'techstackreview',
-      touchpoint: REVIEW_TOUCHPOINT,
+      touchpoint: test ? REVIEW_TEST_TOUCHPOINT : REVIEW_TOUCHPOINT,
       score: r.score,
       comment: r.comment || null,
       vendor: r.vendor,

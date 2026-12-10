@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getNpsScores, matchTermsForPartner, rollupNpsByVendor } from '@/lib/stackcollect';
+import { getNpsScores, excludeTestNpsRows, matchTermsForPartner, rollupNpsByVendor } from '@/lib/stackcollect';
 
 // Syncs the Stacked Operator Score (SOS) onto the marketplace Partners table
 // in Airtable, so the Framer marketplace tiles can display a star rating.
@@ -80,7 +80,7 @@ export async function GET(req: Request) {
   const dry = url.searchParams.get('dry') === '1';
 
   try {
-    const [scores, partners] = await Promise.all([getNpsScores(), mpFetchAllPartners()]);
+    const [scores, partners] = await Promise.all([getNpsScores().then(excludeTestNpsRows), mpFetchAllPartners()]);
 
     // Roll NPS rows up per exact vendor name — same grouping the League Table
     // uses. Everything below is then a lookup into this rollup rather than a

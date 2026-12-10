@@ -16,8 +16,21 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // No CORS headers on purpose.
 export async function POST(request: Request) {
   const origin = request.headers.get('origin');
-  const own = new URL(request.url).origin;
-  if (origin && origin !== own && origin !== process.env.PUBLIC_BASE_URL?.replace(/\/$/, '')) {
+  // On Netlify request.url can carry the function's internal host, so build
+  // the list of our own origins from the forwarded host too.
+  const fwdHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+  const ownOrigins = new Set(
+    [
+      new URL(request.url).origin,
+      process.env.PUBLIC_BASE_URL?.replace(/\/$/, ''),
+      process.env.URL?.replace(/\/$/, ''),
+      'https://partners.wearestacked.io',
+      'https://approvedreporting.netlify.app',
+      fwdHost ? `https://${fwdHost}` : '',
+      fwdHost ? `http://${fwdHost}` : '',
+    ].filter(Boolean) as string[],
+  );
+  if (origin && !ownOrigins.has(origin)) {
     return NextResponse.json({ ok: false, error: 'Reviews must be sent from the Stacked review form.' }, { status: 403 });
   }
 
@@ -72,13 +85,15 @@ export async function POST(request: Request) {
     if (page) {
       try {
         const u = new URL(page);
-        if (u.origin === own && !u.pathname.startsWith('/score/')) {
+        if (ownOrigins.has(u.origin) && !u.pathname.startsWith('/score/')) {
           return NextResponse.json({ ok: false, error: 'Reviews are switched off in this preview.' }, { status: 400 });
         }
       } catch { /* unparseable page: ignore */ }
     }
 
-    if (await alreadyRated(vendor, email, phoneDigits)) {
+    // Stacked team tests: saved as test rows that never count anywhere.
+    const isTeamTest = email.endsWith('@wearestacked.io');
+    if (!isTeamTest && await alreadyRated(vendor, email, phoneDigits)) {
       return NextResponse.json({ ok: true, duplicate: true });
     }
 
@@ -101,8 +116,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, duplicate: false });
     }
 
-    await saveRating(review);
-    await notifySlack(`New partner review\n${summary}`);
+    await saveRating(review, isTeamTest);
+    await notifySlack(isTeamTest ? `:test_tube: TEST partner review (Stacked email, never counted)\n${summary}` : `New partner review\n${summary}`);
     return NextResponse.json({ ok: true, duplicate: false });
   } catch (e) {
     console.error('[widget/review]', e);

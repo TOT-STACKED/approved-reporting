@@ -890,7 +890,7 @@ export function sosFromAvg(avg: number): number {
 // or a vendor aggregate. Vendors prefixed '__' are diagnostic markers
 // (__e2e_check__, __diag_vendor__); the two touchpoints are QA fixtures used
 // to test the low-NPS Slack alert and the insert pipeline.
-const TEST_NPS_TOUCHPOINTS = new Set(['pipeline-smoke-test', 'low-nps-slack-test']);
+const TEST_NPS_TOUCHPOINTS = new Set(['pipeline-smoke-test', 'low-nps-slack-test', 'partner-review-test']);
 
 export function excludeTestNpsRows(scores: NpsScore[]): NpsScore[] {
   return scores.filter(
