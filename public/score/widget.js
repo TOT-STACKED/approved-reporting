@@ -191,7 +191,7 @@
   // per tool. The server saves each review as one nps_scores row (score, vendor, category,
   // comment, name, email, company), so the Stacked Score (average / 2, shown once a tool has
   // 2+ ratings) and the league table count it the same way as any other rating.
-  var CATS = ["EPOS", "Payments", "Reservations", "Rota & workforce", "Stock & inventory", "Delivery", "Loyalty & marketing", "Guest WiFi", "Connectivity & IT", "Compliance & safety", "Training", "Data & analytics", "Operations", "Other"];
+  var CATS = ["EPOS", "Payments", "Payments & finance", "Reservations", "Ordering & queueing", "Delivery", "Rota & workforce", "Stock & inventory", "Menu management", "Cost control", "Loyalty & marketing", "Guest WiFi", "Connectivity & IT", "Compliance & safety", "Training", "Data & analytics", "Operations", "Other"];
   var toolsP = null;
   function getTools() {
     if (!toolsP) toolsP = fetch(API + "/tools").then(function (r) { return r.json(); }).catch(function () { return []; });
@@ -264,7 +264,7 @@
     var started = Date.now();
     var labels = form.querySelectorAll(".pick label");
     var toolBox = form.querySelector("[data-tool]");
-    var tool = { name: p.name, cat: p.category || "", custom: false };
+    var tool = { name: p.name, cat: p.category || "", custom: !p.category }; // unknown category: ask
     var chosen = null;
     function err(k, msg) { var el = form.querySelector('[data-e="' + k + '"]'); if (el) el.textContent = msg || ""; }
     form.addEventListener("input", function (e) { var n = e.target.name; if (n === "name" || n === "phone" || n === "email" || n === "venue") err(n, ""); });
