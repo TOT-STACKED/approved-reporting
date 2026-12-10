@@ -223,7 +223,8 @@ export function domainOf(url: string): string {
 }
 
 export async function notifySlack(text: string) {
-  const url = process.env.WIDGET_SLACK_WEBHOOK_URL;
+  // Falls back to the Intelligence/Field channel webhook (internal channel).
+  const url = process.env.WIDGET_SLACK_WEBHOOK_URL || process.env.FIELD_SLACK_WEBHOOK_URL;
   if (!url) return;
   try {
     await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
