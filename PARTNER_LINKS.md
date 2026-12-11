@@ -79,6 +79,8 @@ renders the zero state until one is added.)_
 | Rotageek | `rotageek` | https://partners.wearestacked.io/p/39daf7f05a704829 |
 | All Gravy | `all-gravy` | https://partners.wearestacked.io/p/57af50433d182298 |
 | Trifft | `trifft` | https://partners.wearestacked.io/p/7fddf6dc70b17561 |
+| Edify Systems | `edify` | https://partners.wearestacked.io/p/6bf2bb9a089f65f5 |
+| BrandPay | `brandpay` | https://partners.wearestacked.io/p/31f53a8b4f0e44a8 |
 | Growdash | `growdash` | https://partners.wearestacked.io/p/d3b33675f08e0575 |
 
 _Growdash added 2026-12-07 as a Promote partner. Its token lives in its own Netlify var,
