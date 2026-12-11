@@ -23,6 +23,9 @@ const STAGE_LOG_FIELDS = {
   partner: 'fldrsrnBMZlqStsOY',
   stage: 'fld3dJClJT45PsZmA',
   date: 'fldICWiyPgLV0m02p',
+  // Who made the move, written by the "Stage Log: record who made the move"
+  // automation from the lead's "<stage> changed by" field.
+  movedBy: 'fldm12Cn7S22cq9yO',
 };
 
 // Stage fields are MULTI-SELECTS containing partner names. A single lead can
@@ -52,6 +55,15 @@ const FIELDS = {
     lastModified: 'fldAqG8dAXFX3bdFd',
     // Filled by the daily chase check from Slack and Gmail (see last-touched.ts).
     lastChased: 'fldkxcTLMj4HFntwl',
+    // Who last changed each stage column, and when (Airtable "Last modified
+    // by/time" fields, filled from history back to May 2026). Used to credit a
+    // move to the person who made it — see moverFor().
+    mqlChangedBy: 'fldIgrRQix1yXaMY6',
+    mqlChangedAt: 'fldtDLxOiHhYWsA2J',
+    sqlChangedBy: 'fldIVpL5oKjADnOGT',
+    sqlChangedAt: 'fldq6q8L6yt51ZGkE',
+    wonChangedBy: 'fldzYnW8xUm2DO02I',
+    wonChangedAt: 'fldM2dxYGuNCtSFCB',
     size: 'fldwUdKgqSG6E2JZ1',
     location: 'fldTwzHji3JbrvHPU',
     date: 'fldRND3uaiduLQouI',
@@ -222,6 +234,8 @@ export function redactLeadsForPartner(leads: ClientLead[]): ClientLead[] {
     // TOT Notes are Stacked-internal (merged contacts, email threads, other
     // partners) and never go to a partner at any stage.
     const { alsoAs: _alsoAs, totNotes: _notes, ...lead } = raw as ClientLead & { alsoAs?: string[] };
+    // Which Stacked person made each move is team-only too.
+    if (lead.moves) lead.moves = lead.moves.map(({ by: _by, ...m }) => m);
     const stage = (lead.stage || lead.status || '').trim().toLowerCase();
     if (stage === 'mal') continue;
     if (SHARED_WITH_OPERATOR.has(stage)) {
@@ -556,7 +570,8 @@ export async function fetchPartnerLeadRecords(): Promise<any[]> {
 }
 
 export type MoveStage = 'MQL' | 'SQL' | 'Closed Won' | 'Closed Lost';
-export interface StageMove { stage: MoveStage; date: string }
+/** `by`: the Airtable user who made the move, when known (else credit falls back to the lead owner). */
+export interface StageMove { stage: MoveStage; date: string; by?: string }
 
 /** "<lead record id>|<partner tag, lowercased>" -> every Stage Log row for that
  *  partner on that lead (one per Slack alert: MQL, SQL, Won, Lost). Empty if the
@@ -580,10 +595,11 @@ export async function fetchStageEvents(): Promise<StageEventMap> {
       const partner = (f[STAGE_LOG_FIELDS.partner] as string | undefined) || '';
       const leads = (f[STAGE_LOG_FIELDS.lead] as string[] | undefined) || [];
       if (!date || !partner || !MOVE_STAGES.has(stage)) continue;
+      const by = ((f[STAGE_LOG_FIELDS.movedBy] as string | undefined) || '').trim() || undefined;
       for (const leadId of leads) {
         const key = `${leadId}|${normalizePartnerName(partner)}`;
         const list = map.get(key) || [];
-        list.push({ stage, date });
+        list.push({ stage, date, by });
         map.set(key, list);
       }
     }
@@ -645,6 +661,48 @@ function touchesFor(records: any[], stageEvents?: StageEventMap): Map<string, Gr
   return map;
 }
 
+// ── Who made a move ──
+// Stage Log rows written since Dec 2026 carry "Moved by". For older moves we
+// use the lead's "<stage> changed by/at" fields: if the column was last
+// changed within MOVER_MATCH_MIN of the move, that person made it. Changes
+// where BULK_MIN_LEADS or more leads changed in the same second were an
+// import or a script, not a person, and credit nobody.
+const MOVER_MATCH_MIN = 15;
+const BULK_MIN_LEADS = 5;
+const CHANGED: Partial<Record<MoveStage, { by: string; at: string }>> = {
+  MQL: { by: FIELDS.masterView.mqlChangedBy, at: FIELDS.masterView.mqlChangedAt },
+  SQL: { by: FIELDS.masterView.sqlChangedBy, at: FIELDS.masterView.sqlChangedAt },
+  'Closed Won': { by: FIELDS.masterView.wonChangedBy, at: FIELDS.masterView.wonChangedAt },
+};
+const bulkCache = new WeakMap<any[], Set<string>>();
+/** "<stage>|<second>" keys where a bulk change happened. */
+function bulkSeconds(records: any[]): Set<string> {
+  let set = bulkCache.get(records);
+  if (!set) {
+    const counts = new Map<string, number>();
+    for (const r of records) {
+      for (const [stage, f] of Object.entries(CHANGED)) {
+        const at = (r.fields?.[f!.at] as string | undefined)?.slice(0, 19);
+        if (at) counts.set(`${stage}|${at}`, (counts.get(`${stage}|${at}`) || 0) + 1);
+      }
+    }
+    set = new Set(Array.from(counts).filter(([, n]) => n >= BULK_MIN_LEADS).map(([k]) => k));
+    bulkCache.set(records, set);
+  }
+  return set;
+}
+function moverFor(fields: any, move: StageMove, bulk: Set<string>): string | undefined {
+  if (move.by) return move.by;
+  const f = CHANGED[move.stage];
+  if (!f) return undefined;
+  const at = fields[f.at] as string | undefined;
+  const who = fields[f.by] as { name?: string; email?: string } | undefined;
+  if (!at || !who?.name) return undefined;
+  if (bulk.has(`${move.stage}|${at.slice(0, 19)}`)) return undefined;
+  const gap = Math.abs(Date.parse(at) - Date.parse(move.date));
+  return gap <= MOVER_MATCH_MIN * 60 * 1000 ? who.name : undefined;
+}
+
 export function buildPartnerDetail(records: any[], slug: string, stageEvents?: StageEventMap): PartnerDetail | null {
 
   // Resolve the requested slug to its accepted partner-name slugs. For a
@@ -655,6 +713,7 @@ export function buildPartnerDetail(records: any[], slug: string, stageEvents?: S
   const partnerLeads: Lead[] = [];
   let partnerName: string | null = null;
   const touches = touchesFor(records, stageEvents);
+  const bulk = bulkSeconds(records);
 
   for (const r of records) {
     const fields = r.fields || {};
@@ -703,7 +762,9 @@ export function buildPartnerDetail(records: any[], slug: string, stageEvents?: S
     const atOrPast = (st: Stage) => STAGE_ORDER.indexOf(leadStageForPartner!) >= STAGE_ORDER.indexOf(st);
     if (atOrPast('SQL') && leadStageForPartner !== 'Closed Lost' && !lastKept.has('SQL') && sqlStamp) kept.push({ stage: 'SQL', date: sqlStamp });
     if (leadStageForPartner === 'Closed Won' && !lastKept.has('Closed Won') && wonStamp) kept.push({ stage: 'Closed Won', date: wonStamp });
-    const moves: StageMove[] = kept.sort((a, b) => a.date.localeCompare(b.date));
+    const moves: StageMove[] = kept
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(m => ({ ...m, by: moverFor(fields, m, bulk) }));
     // When the partner was first told about the lead (earliest move).
     const mqlDate = moves[0]?.date;
 

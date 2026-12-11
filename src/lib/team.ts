@@ -16,11 +16,13 @@ export interface TeamMember {
 }
 
 export const TEAM: TeamMember[] = [
-  { name: 'Caz', owners: ['caz', 'caroline'] },
+  { name: 'Caz', owners: ['caz', 'caroline', 'caz wilson'] },
   { name: 'Iuliia', owners: ['iuliia', 'iuliia kreik', 'iulia'] },
   // Plain "Chris" in Lead Owner is Chris Fletcher (confirmed 13 Nov 2026).
   { name: 'Chris F', owners: ['chris f', 'chris fletcher', 'fletch', 'chris'] },
   { name: 'Chris C', owners: ['chris c', 'chris cartmell'] },
+  // Sara makes lead moves in Airtable (her account is spelt both ways there).
+  { name: 'Sara', owners: ['sara', 'sara sutcliffe', 'sara sutciffe'] },
 ];
 
 /** Team board points for partner-side work logged as Partner Health notes. */

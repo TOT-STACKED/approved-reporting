@@ -44,6 +44,9 @@ export interface LeagueRow {
 export interface FeedItem extends LeagueMove {
   partner: string;
   slug: string;
+  /** Who made the move, or the lead owner when that isn't known (viaOwner). */
+  who: string;
+  viaOwner: boolean;
 }
 
 export interface TeamScore {
@@ -423,7 +426,7 @@ export default function PartnerLeague({
                       <button type="button" onClick={() => { setOpen(f.slug); document.getElementById('league-heading')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }); }} className="text-brand-green font-medium hover:underline">
                         {f.partner}
                       </button>
-                      <span className="block text-[11px] text-gray-400">{f.owner} · {when(f.date, now)}</span>
+                      <span className="block text-[11px] text-gray-400">{f.viaOwner ? `${f.who} (lead owner)` : f.who} · {when(f.date, now)}</span>
                     </span>
                   </li>
                 ))}
@@ -435,7 +438,7 @@ export default function PartnerLeague({
           <div className="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4">
             <h3 className="text-sm font-bold text-brand-green">Team board</h3>
             <p className="text-[11px] text-gray-500 mb-3">
-              Last 30 days. Lead moves on leads you own, plus partner work: {PARTNER_WORK_POINTS.note} pt per note on a partner, {PARTNER_WORK_POINTS.actionDone} per action completed.
+              Last 30 days. Lead moves you made in Airtable (the lead owner when we can&apos;t tell who), plus partner work: {PARTNER_WORK_POINTS.note} pt per note on a partner, {PARTNER_WORK_POINTS.actionDone} per action completed.
             </p>
             <ol className="space-y-2.5">
               {team.map((t, i) => {
@@ -461,7 +464,7 @@ export default function PartnerLeague({
             </ol>
             {teamUnmatched.length > 0 && (
               <p className="mt-3 pt-2 border-t border-gray-100 text-[11px] text-gray-400">
-                Not counted (Lead Owner isn&apos;t one of the team, or unclear): {teamUnmatched.map(u => `${u.owner} ${u.points} pts`).join(' · ')}. Fix the owner in Airtable to credit someone.
+                Not counted (not one of the team, or unclear): {teamUnmatched.map(u => `${u.owner} ${u.points} pts`).join(' · ')}.
               </p>
             )}
           </div>

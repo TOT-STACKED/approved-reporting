@@ -63,6 +63,17 @@ export interface PartnerPerformance {
 export interface FeedItem extends Move {
   partner: string;
   slug: string;
+  /** Who gets the credit: the person who made the move, else the lead owner. */
+  who: string;
+  /** True when we don't know who made the move and fell back to the lead owner. */
+  viaOwner: boolean;
+}
+
+/** Credit a move to whoever made it in Airtable; failing that, the lead's owner. */
+function creditFor(m: { by?: string; owner: string }): { who: string; viaOwner: boolean } {
+  if (m.by) return { who: teamMemberFor(m.by) ?? m.by, viaOwner: false };
+  const raw = m.owner && m.owner !== 'N/A' ? m.owner : 'Unassigned';
+  return { who: teamMemberFor(raw) ?? raw, viaOwner: true };
 }
 
 /** Points per Stacked lead owner, from moves on Approved partners' leads. */
@@ -168,7 +179,7 @@ export async function GET() {
     // only (the team doesn't source leads for Promote).
     const approved = rows.filter(r => r.tier === 'approved');
     const feed: FeedItem[] = approved
-      .flatMap(r => (activityBySlug.get(r.slug)?.recentMoves || []).map(m => ({ ...m, owner: teamMemberFor(m.owner) ?? m.owner, partner: r.name, slug: r.slug })))
+      .flatMap(r => (activityBySlug.get(r.slug)?.recentMoves || []).map(m => ({ ...m, ...creditFor(m), partner: r.name, slug: r.slug })))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 30);
 
@@ -182,12 +193,14 @@ export async function GET() {
     for (const r of approved) {
       const detail = buildPartnerDetail(records, r.slug, stageEvents);
       for (const lead of detail?.leads || []) {
-        const raw = lead.owner && lead.owner !== 'N/A' ? lead.owner : 'Unassigned';
-        const owner = teamMemberFor(raw);
+        const ownerRaw = lead.owner && lead.owner !== 'N/A' ? lead.owner : 'Unassigned';
         for (const m of lead.moves || []) {
           if (m.stage === 'Closed Lost') continue;
           const ts = Date.parse(m.date);
           if (Number.isNaN(ts) || now - ts > 30 * DAY) continue;
+          // Credit whoever made the move; the lead owner only when we can't tell.
+          const raw = m.by || ownerRaw;
+          const owner = teamMemberFor(raw);
           if (!owner) { unmatched.set(raw, (unmatched.get(raw) || 0) + POINTS[m.stage]); continue; }
           const t = team.get(owner)!;
           t.points30d += POINTS[m.stage];

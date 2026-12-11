@@ -33,7 +33,10 @@ export interface Move {
   stage: CountedStage;
   date: string;
   business: string;
+  /** The lead's owner on the Stacked side. */
   owner: string;
+  /** Who made the move in Airtable, when known. Credit goes here first. */
+  by?: string;
 }
 
 export interface PartnerActivity {
@@ -95,7 +98,7 @@ export function partnerActivity(detail: PartnerDetail | null, now = Date.now()):
     if (logged.length) {
       for (const m of logged) {
         const ts = Date.parse(m.date);
-        if (!Number.isNaN(ts)) moves.push({ stage: m.stage as CountedStage, date: m.date, business: lead.businessName, owner, ts });
+        if (!Number.isNaN(ts)) moves.push({ stage: m.stage as CountedStage, date: m.date, business: lead.businessName, owner, by: m.by, ts });
       }
       continue;
     }
