@@ -2,9 +2,8 @@
 // (transcripts). Internal-only: portal uses the service-role key.
 
 import OpenAI from 'openai';
+import { scRestUrl, scAuthHeaders } from './stackcollect-client';
 
-const SUPABASE_URL = process.env.STACKCOLLECT_SUPABASE_URL!;
-const SUPABASE_KEY = process.env.STACKCOLLECT_SUPABASE_KEY!;
 
 const PODCAST_RSS = process.env.PODCAST_RSS_URL || 'https://anchor.fm/s/dbfe4940/podcast/rss';
 const TABLE = 'podcast_episodes';
@@ -114,8 +113,7 @@ export async function fetchRssEpisodes(): Promise<RssItem[]> {
 
 function sbHeaders(extra: Record<string, string> = {}) {
   return {
-    apikey: SUPABASE_KEY,
-    Authorization: `Bearer ${SUPABASE_KEY}`,
+    ...scAuthHeaders(),
     'Content-Type': 'application/json',
     ...extra,
   };
@@ -133,7 +131,7 @@ export async function upsertEpisodesFromRss(): Promise<{
 
   // Look up which guids already exist so we can split insert vs update.
   const existing = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?select=guid`,
+    scRestUrl(`${TABLE}?select=guid`),
     { headers: sbHeaders(), cache: 'no-store' }
   );
   const existingGuids = new Set<string>(
@@ -154,7 +152,7 @@ export async function upsertEpisodesFromRss(): Promise<{
 
   // Postgres upsert on guid via PostgREST's Prefer: resolution=merge-duplicates.
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?on_conflict=guid`,
+    scRestUrl(`${TABLE}?on_conflict=guid`),
     {
       method: 'POST',
       headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
@@ -177,7 +175,7 @@ export async function upsertEpisodesFromRss(): Promise<{
 
 export async function listEpisodes(): Promise<PodcastEpisode[]> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=pub_date.desc.nullslast`,
+    scRestUrl(`${TABLE}?select=*&order=pub_date.desc.nullslast`),
     { headers: sbHeaders(), cache: 'no-store' }
   );
   if (!res.ok) return [];
@@ -188,7 +186,7 @@ export async function getNextUntranscribed(): Promise<PodcastEpisode | null> {
   // Newest first — most recent episodes are usually the most interesting to
   // search first while you backfill.
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&transcript=is.null&order=pub_date.desc.nullslast&limit=1`,
+    scRestUrl(`${TABLE}?select=*&transcript=is.null&order=pub_date.desc.nullslast&limit=1`),
     { headers: sbHeaders(), cache: 'no-store' }
   );
   if (!res.ok) return null;
@@ -198,7 +196,7 @@ export async function getNextUntranscribed(): Promise<PodcastEpisode | null> {
 
 async function patchEpisode(id: string, body: Record<string, unknown>): Promise<void> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?id=eq.${encodeURIComponent(id)}`,
+    scRestUrl(`${TABLE}?id=eq.${encodeURIComponent(id)}`),
     {
       method: 'PATCH',
       headers: sbHeaders({ Prefer: 'return=minimal' }),

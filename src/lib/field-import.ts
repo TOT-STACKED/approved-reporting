@@ -24,6 +24,7 @@
 import { allRows, countRows, rest } from './field-db';
 import { isTestSubmission } from './stackcollect';
 import { venueKey } from './field-shared';
+import { scRestUrl, scAuthHeaders, scConfigured } from './stackcollect-client';
 
 const POSTCODE_RE = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i;
 const BATCH = 8;
@@ -316,12 +317,10 @@ async function importSubmissions(agentId: string, ids: string[]): Promise<Import
 
 // ── Source 2: StackCollect ──────────────────────────────────────────────────
 
-const SC_URL = process.env.STACKCOLLECT_SUPABASE_URL;
-const SC_KEY = process.env.STACKCOLLECT_SUPABASE_KEY;
 
 async function sc<T>(path: string): Promise<T> {
-  const res = await fetch(`${SC_URL}/rest/v1/${path}`, {
-    headers: { apikey: SC_KEY!, Authorization: `Bearer ${SC_KEY}` },
+  const res = await fetch(scRestUrl(path), {
+    headers: scAuthHeaders(),
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`stackcollect ${res.status} on ${path.split('?')[0]}: ${(await res.text()).slice(0, 200)}`);
@@ -375,9 +374,6 @@ const NA_TOOL = /^(n\/?a|none|null|n\.a\.?|—|-|other)$/i;
 const dupKey = (email: string | null | undefined, name: string | null | undefined) =>
   `${(email || '').trim().toLowerCase()}|${(name || '').trim().toLowerCase()}`;
 
-function scConfigured(): boolean {
-  return Boolean(SC_URL && SC_KEY);
-}
 
 /** StackCollect reviews that are real, not a copy of a submission, and not imported yet. Oldest first. */
 async function pendingStackCollect(): Promise<ScBusiness[]> {

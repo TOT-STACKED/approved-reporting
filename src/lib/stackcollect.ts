@@ -1,16 +1,12 @@
 import { cache } from 'react';
 import { allRows, fieldConfigured } from './field-db';
 import { venueKey, type FieldStack } from './field-shared';
+import { scRestUrl, scAuthHeaders } from './stackcollect-client';
 
-const SUPABASE_URL = process.env.STACKCOLLECT_SUPABASE_URL!;
-const SUPABASE_KEY = process.env.STACKCOLLECT_SUPABASE_KEY!;
 
 async function supabaseFetch(table: string, params: string = '') {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}${params ? '?' + params : ''}`, {
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-    },
+  const res = await fetch(scRestUrl(`${table}${params ? '?' + params : ''}`), {
+    headers: scAuthHeaders(),
     next: { revalidate: 300 },
   });
 
@@ -431,9 +427,9 @@ export const getNpsScores = cache(async (params: { source?: NpsScore['source']; 
   const pageSize = 1000;
   while (true) {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/nps_scores?${qs.join('&')}&limit=${pageSize}&offset=${offset}`,
+      scRestUrl(`nps_scores?${qs.join('&')}&limit=${pageSize}&offset=${offset}`),
       {
-        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+        headers: scAuthHeaders(),
         next: { revalidate: 60 },
       }
     );

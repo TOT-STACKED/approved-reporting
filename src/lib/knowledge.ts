@@ -1,11 +1,10 @@
+import { scRestUrl, scAuthHeaders } from './stackcollect-client';
 // Internal knowledge base — stored in Supabase `knowledge_base`.
 // On add we fetch the link server-side and extract readable text so the AI
 // can answer from the actual page content. Login-walled links (PandaDoc,
 // private Google Docs, etc.) will store with fetch_ok=false — the title +
 // notes still make them searchable.
 
-const SUPABASE_URL = process.env.STACKCOLLECT_SUPABASE_URL!;
-const SUPABASE_KEY = process.env.STACKCOLLECT_SUPABASE_KEY!;
 
 const TABLE = 'knowledge_base';
 const MAX_CONTENT_CHARS = 40_000; // keep AI context + row size sane
@@ -25,8 +24,7 @@ export interface KnowledgeEntry {
 
 function sbHeaders(extra: Record<string, string> = {}) {
   return {
-    apikey: SUPABASE_KEY,
-    Authorization: `Bearer ${SUPABASE_KEY}`,
+    ...scAuthHeaders(),
     'Content-Type': 'application/json',
     ...extra,
   };
@@ -146,7 +144,7 @@ export async function addKnowledgeEntry(input: {
     added_by: input.addedBy?.trim() || null,
   };
 
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
+  const res = await fetch(scRestUrl(`${TABLE}`), {
     method: 'POST',
     headers: sbHeaders({ Prefer: 'return=representation' }),
     body: JSON.stringify(row),
@@ -163,7 +161,7 @@ export async function addKnowledgeEntry(input: {
 
 export async function listKnowledgeEntries(): Promise<KnowledgeEntry[]> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=created_at.desc`,
+    scRestUrl(`${TABLE}?select=*&order=created_at.desc`),
     { headers: sbHeaders(), cache: 'no-store' }
   );
   if (!res.ok) return [];
@@ -172,7 +170,7 @@ export async function listKnowledgeEntries(): Promise<KnowledgeEntry[]> {
 
 export async function deleteKnowledgeEntry(id: string): Promise<void> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?id=eq.${encodeURIComponent(id)}`,
+    scRestUrl(`${TABLE}?id=eq.${encodeURIComponent(id)}`),
     { method: 'DELETE', headers: sbHeaders() }
   );
   if (!res.ok) {

@@ -1,9 +1,8 @@
+import { scRestUrl, scAuthHeaders } from './stackcollect-client';
 // Partner-submitted feedback on leads. Stored in Supabase. Used by:
 //   - POST /api/p/<token>/feedback   (partner-facing, token-validated)
 //   - GET  /api/partners/<slug>/feedback (internal, auth-gated by proxy)
 
-const SUPABASE_URL = process.env.STACKCOLLECT_SUPABASE_URL!;
-const SUPABASE_KEY = process.env.STACKCOLLECT_SUPABASE_KEY!;
 
 const TABLE = 'lead_feedback';
 
@@ -31,8 +30,7 @@ export interface LeadFeedback {
 
 function sbHeaders(extra: Record<string, string> = {}) {
   return {
-    apikey: SUPABASE_KEY,
-    Authorization: `Bearer ${SUPABASE_KEY}`,
+    ...scAuthHeaders(),
     'Content-Type': 'application/json',
     ...extra,
   };
@@ -55,7 +53,7 @@ export async function insertFeedback(input: {
     source_token_tail: input.token ? input.token.slice(-8) : null,
   };
 
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
+  const res = await fetch(scRestUrl(`${TABLE}`), {
     method: 'POST',
     headers: sbHeaders({ Prefer: 'return=representation' }),
     body: JSON.stringify(row),
@@ -132,7 +130,7 @@ export async function postFeedbackToSlack(args: {
 
 export async function listFeedbackForPartner(partnerSlug: string): Promise<LeadFeedback[]> {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${TABLE}?partner_slug=eq.${encodeURIComponent(partnerSlug)}&select=*&order=created_at.desc&limit=100`,
+    scRestUrl(`${TABLE}?partner_slug=eq.${encodeURIComponent(partnerSlug)}&select=*&order=created_at.desc&limit=100`),
     { headers: sbHeaders(), cache: 'no-store' }
   );
   if (!res.ok) return [];

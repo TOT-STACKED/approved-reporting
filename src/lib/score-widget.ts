@@ -15,6 +15,7 @@
 
 import { partnerSlugAliases } from './airtable';
 import TOOLS from './review-tools.json';
+import { scRestUrl, scAuthHeaders, scConfigured } from './stackcollect-client';
 
 const BASE = process.env.MARKETPLACE_AIRTABLE_BASE_ID;
 const KEY = process.env.MARKETPLACE_AIRTABLE_KEY;
@@ -109,8 +110,6 @@ export async function findPartner(rawSlug: string): Promise<WidgetPartner | null
 // ---------- 0-10 reviews into nps_scores ----------
 
 
-const SC_URL = process.env.STACKCOLLECT_SUPABASE_URL;
-const SC_KEY = process.env.STACKCOLLECT_SUPABASE_KEY;
 export const REVIEW_TOUCHPOINT = 'partner-review';
 // Reviews from @wearestacked.io: saved, but excluded from every score.
 export const REVIEW_TEST_TOUCHPOINT = 'partner-review-test';
@@ -136,10 +135,10 @@ export function canonicalTool(name: string): { name: string; category: string } 
 export const REVIEW_CATEGORIES = Array.from(new Set(TOOL_LIST.map(t => t[1]))).sort();
 
 function sc(path: string, init?: RequestInit) {
-  if (!SC_URL || !SC_KEY) throw new Error('StackCollect not configured');
-  return fetch(`${SC_URL}/rest/v1/${path}`, {
+  if (!scConfigured()) throw new Error('StackCollect not configured');
+  return fetch(scRestUrl(path), {
     ...init,
-    headers: { apikey: SC_KEY, Authorization: `Bearer ${SC_KEY}`, 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    headers: { ...scAuthHeaders(), 'Content-Type': 'application/json', ...(init?.headers || {}) },
     cache: 'no-store',
   });
 }
