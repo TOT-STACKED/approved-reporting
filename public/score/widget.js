@@ -302,7 +302,7 @@
       var b = toolBox.querySelector(tool.custom ? "select" : ".chg"); if (b) b.focus();
     }
     function showSearch() {
-      toolBox.innerHTML = '<input type="text" name="toolq" placeholder="Start typing, e.g. Tevalis" autocomplete="off" aria-label="Which tool are you rating?"><ul class="sug" role="listbox"></ul>';
+      toolBox.innerHTML = '<input type="text" name="toolq" placeholder="Start typing the tool’s name" autocomplete="off" aria-label="Which tool are you rating?"><ul class="sug" role="listbox"></ul>';
       var q = toolBox.querySelector("input"), ul = toolBox.querySelector(".sug");
       tool = { name: "", cat: "", custom: true };
       setName("");
